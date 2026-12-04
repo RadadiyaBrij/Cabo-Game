@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 300" width="700" height="300" role="img" aria-label="CABO">
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="210">
+      <stop offset="0" stop-color="#FFE29A"/>
+      <stop offset="1" stop-color="#F0A030"/>
+    </linearGradient>
+    <linearGradient id="ivory" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="210">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6DCC6"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-30%" width="140%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b"/>
+      <feFlood flood-color="#F5B041" flood-opacity="0.35"/>
+      <feComposite in2="b" operator="in"/>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- C, B, O in gold -->
+  <g fill="none" stroke="url(#gold)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+    <path d="M206.8 119.1 A48 48 0 1 0 206.8 180.9"/>
+    <path d="M382 102 V198 M382 102 H408 A24 24 0 0 1 408 150 H382 M382 150 H416 A24 24 0 0 1 416 198 H382"/>
+    <circle cx="532" cy="150" r="48"/>
+  </g>
+
+  <!-- A = ace of spades -->
+  <g filter="url(#glow)">
+    <path fill="url(#ivory)" d="M290 90 C290 90 238 126 238 160 C238 181 253 194 270 194 C278 194 285 191 290 185 C289 197 284 205 272 210 L308 210 C296 205 291 197 290 185 C295 191 302 194 310 194 C327 194 342 181 342 160 C342 126 290 90 290 90 Z"/>
+  </g>
+  <path d="M272 178 L290 128 L308 178 M278 163 H302" fill="none" stroke="#0E1620" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- diamond inside the O -->
+  <path d="M532 128 L552 150 L532 172 L512 150 Z" fill="#FF4D5E"/>
+</svg>

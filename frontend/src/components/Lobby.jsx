@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { Volume2, VolumeX, BookOpen, Copy, Check, Users, Play, LogOut, Settings } from 'lucide-react';
+import { Volume2, VolumeX, BookOpen, Users, LogOut, Sparkles } from 'lucide-react';
+import caboLogoImg from '../assets/cabo-logo.svg';
+import { getCardSvg, getCardBackSvg } from '../utils/cardAssets';
+import HomeCard3D from './HomeCard3D';
 
 export default function Lobby({
   roomState,
@@ -7,8 +10,6 @@ export default function Lobby({
   setPlayerName,
   roomCodeInput,
   setRoomCodeInput,
-  serverUrl,
-  setServerUrl,
   soundEnabled,
   onToggleSound,
   onOpenRules,
@@ -19,7 +20,6 @@ export default function Lobby({
   onUpdateSettings,
 }) {
   const [copied, setCopied] = useState(false);
-  const [showServerConfig, setShowServerConfig] = useState(false);
 
   const handleCopyLink = () => {
     if (!roomState?.code) return;
@@ -167,149 +167,170 @@ export default function Lobby({
     );
   }
 
-  // Not in a room: Home Lobby Screen
+  // Not in a room: Home Page (Create Room / Join Room)
+  const aceSpades = getCardSvg('A', 'S');
+  const redKing = getCardSvg('K', 'H');
+  const queenDiamonds = getCardSvg('Q', 'D');
+  const jackClubs = getCardSvg('J', 'C');
+  const cardBack = getCardBackSvg();
+
   return (
-    <div style={{ maxWidth: '520px', margin: '0 auto', paddingTop: '30px' }}>
-      {/* Brand Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-        <div>
-          <div className="retro-assignment-tag">CARD GAME ENGINE</div>
-          <h1 style={{ margin: '2px 0 0 0', fontSize: '32px', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span>🃏</span> CABO ONLINE
-          </h1>
-          <p style={{ margin: '4px 0 0 0', opacity: 0.8, fontSize: '14px' }}>
-            Lowest total score wins. Play with friends anywhere.
-          </p>
+    <div className="home-shell">
+      {/* Subtle geometric orbital rings & gold node accents */}
+      <div className="home-orbit-ring home-orbit-1" aria-hidden="true" />
+      <div className="home-orbit-ring home-orbit-2" aria-hidden="true" />
+      <div className="home-orbit-ring home-orbit-3" aria-hidden="true" />
+      <div className="home-left-markers" aria-hidden="true">
+        <span className="home-dot-sm" />
+        <span className="home-dot-ring" />
+        <span className="home-dot-sm" />
+      </div>
+
+      {/* Top Navigation Bar */}
+      <header className="home-topbar">
+        <div className="home-brand">
+          <div className="home-logo-badge" title="CABO Online">
+            <img src={caboLogoImg} alt="CABO Logo" className="home-logo-img" draggable={false} />
+          </div>
+          <div className="home-brand-copy">
+            <div className="home-brand-kicker">TACTICAL MEMORY CARD GAME</div>
+            <div className="home-brand-sub">MULTIPLAYER TABLE</div>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button className="btn-ghost" onClick={onOpenRules} title="Game Rules">
-            <BookOpen size={18} />
+
+        <div className="home-topbar-actions">
+          <button className="home-icon-btn" onClick={onOpenRules} title="Game Rules">
+            <BookOpen size={17} />
+            <span>Rules</span>
           </button>
-          <button className="btn-ghost" onClick={onToggleSound} title="Toggle Sound">
-            {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-          </button>
-        </div>
-      </div>
-
-      {/* 3-stat counter box from photo */}
-      <div className="retro-stat-box" style={{ margin: '10px 0 20px' }}>
-        <div className="retro-stat-item">
-          <div className="retro-stat-num">52</div>
-          <div className="retro-stat-label">Vector Cards</div>
-        </div>
-        <div className="retro-stat-item">
-          <div className="retro-stat-num">2-8</div>
-          <div className="retro-stat-label">Players</div>
-        </div>
-        <div className="retro-stat-item">
-          <div className="retro-stat-num">10s</div>
-          <div className="retro-stat-label">Initial Peek</div>
-        </div>
-      </div>
-
-      {/* 1. Name Input */}
-      <div className="glass-panel" style={{ padding: '20px', marginBottom: '16px' }}>
-        <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>
-          Your Name
-        </label>
-        <input
-          type="text"
-          value={playerName}
-          maxLength={16}
-          placeholder="Enter player name"
-          onChange={(e) => setPlayerName(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '12px 14px',
-            fontSize: '16px',
-            fontWeight: 700,
-            borderRadius: '10px',
-            border: 'none',
-          }}
-        />
-      </div>
-
-      {/* 2. Create Room */}
-      <div className="glass-panel" style={{ padding: '20px', marginBottom: '16px' }}>
-        <div className="retro-assignment-tag">HOST A TABLE</div>
-        <h3 style={{ margin: '2px 0 6px 0', fontSize: '18px', fontWeight: 900 }}>Create a New Game</h3>
-        <p style={{ margin: '0 0 14px 0', fontSize: '13px', opacity: 0.8 }}>
-          Host a private table for 2 to 8 players.
-        </p>
-        <button className="btn-retro-action" onClick={onCreateRoom}>
-          <span>CREATE NEW ROOM</span>
-          <span className="retro-arrow">→</span>
-        </button>
-      </div>
-
-      {/* 3. Join Room */}
-      <div className="glass-panel" style={{ padding: '20px', marginBottom: '20px' }}>
-        <div className="retro-assignment-tag">ENTER CODE</div>
-        <h3 style={{ margin: '2px 0 6px 0', fontSize: '18px', fontWeight: 900 }}>Join an Existing Room</h3>
-        <p style={{ margin: '0 0 12px 0', fontSize: '13px', opacity: 0.8 }}>
-          Enter the 4-letter room code shared by your friend.
-        </p>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <input
-            type="text"
-            value={roomCodeInput}
-            maxLength={4}
-            placeholder="ROOM"
-            onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
-            style={{
-              width: '130px',
-              textAlign: 'center',
-              fontSize: '18px',
-              fontWeight: 900,
-              letterSpacing: '3px',
-              padding: '10px',
-              borderRadius: '6px',
-              border: 'none',
-              textTransform: 'uppercase',
-            }}
-          />
-          <button className="btn-retro-action" style={{ width: 'auto', flex: 1 }} onClick={onJoinRoom}>
-            <span>JOIN ROOM</span>
-            <span className="retro-arrow">→</span>
+          <button className="home-icon-btn" onClick={onToggleSound} title="Toggle Sound">
+            {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Backend Server Configuration (Collapsible) */}
-      <div style={{ textAlign: 'center', marginTop: '14px' }}>
-        <button
-          className="btn-ghost"
-          style={{ fontSize: '12px', opacity: 0.7 }}
-          onClick={() => setShowServerConfig(!showServerConfig)}
-        >
-          <Settings size={14} /> Server: {serverUrl}
-        </button>
+      {/* Main Split Hero + Create/Join Panel */}
+      <main className="home-grid">
+        {/* Left: Depth-Layered Floating Cards */}
+        <section className="home-hero">
+          <div className="home-eyebrow">
+            <span>PEEK</span>
+            <span className="home-sep">·</span>
+            <span>SWAP</span>
+            <span className="home-sep">·</span>
+            <span>MATCH</span>
+            <span className="home-sep">·</span>
+            <span>CALL</span>
+          </div>
 
-        {showServerConfig && (
-          <div className="glass-panel" style={{ padding: '14px', marginTop: '10px', textAlign: 'left' }}>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>
-              Backend Server URL (for Vercel deployment)
-            </label>
-            <input
-              type="text"
-              value={serverUrl}
-              onChange={(e) => setServerUrl(e.target.value)}
-              placeholder="e.g. https://cabo-game.onrender.com"
-              style={{
-                width: '100%',
-                padding: '8px 10px',
-                fontSize: '13px',
-                borderRadius: '8px',
-                border: 'none',
-                marginBottom: '6px',
-              }}
+          <div className="home-depth-scene">
+            <HomeCard3D
+              frontSrc={jackClubs}
+              backSrc={cardBack}
+              label="Jack of Clubs"
+              className="home-card-back"
+              initialFlipped={true}
             />
-            <div style={{ fontSize: '11px', opacity: 0.75 }}>
-              When deployed to Vercel, connect this frontend to your hosted Node.js server (e.g. on Render, Railway, or VPS).
+            <HomeCard3D
+              frontSrc={queenDiamonds}
+              backSrc={cardBack}
+              label="Queen of Diamonds"
+              className="home-card-queen"
+            />
+            <HomeCard3D
+              frontSrc={redKing}
+              backSrc={cardBack}
+              label="King of Hearts"
+              className="home-card-king"
+            />
+            <HomeCard3D
+              frontSrc={aceSpades}
+              backSrc={cardBack}
+              label="Ace of Spades"
+              className="home-card-ace"
+            />
+          </div>
+
+          <p className="home-hero-sub">
+            Remember your hand, read your rivals, and lock in the lowest score before someone calls <strong>CABO</strong>.
+          </p>
+
+          <div className="home-stats-strip">
+            <div className="home-stat">
+              <div className="home-stat-val">52</div>
+              <div className="home-stat-lbl">VECTOR CARDS</div>
+            </div>
+            <div className="home-stat-divider" />
+            <div className="home-stat">
+              <div className="home-stat-val">2–8</div>
+              <div className="home-stat-lbl">PLAYERS</div>
+            </div>
+            <div className="home-stat-divider" />
+            <div className="home-stat">
+              <div className="home-stat-val">-1</div>
+              <div className="home-stat-lbl">RED KING LOW</div>
             </div>
           </div>
-        )}
-      </div>
+        </section>
+
+        {/* Right: Create Room & Join Room Card */}
+        <section className="home-action-card">
+          <div className="home-card-header">
+            <span className="home-pill">
+              <Sparkles size={12} /> PLAY ONLINE
+            </span>
+            <h2>Enter the Table</h2>
+            <p>Start a private room or join with a 4-letter code.</p>
+          </div>
+
+          {/* Name Input */}
+          <div className="home-field">
+            <label htmlFor="cabo-player-name">Your Player Name</label>
+            <input
+              id="cabo-player-name"
+              type="text"
+              value={playerName}
+              maxLength={16}
+              placeholder="Enter your name..."
+              onChange={(e) => setPlayerName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !roomCodeInput.trim()) onCreateRoom();
+              }}
+              className="home-input"
+            />
+          </div>
+
+          {/* Primary Action: Create Room */}
+          <button className="home-btn-create" onClick={onCreateRoom}>
+            <span>CREATE NEW ROOM</span>
+            <span className="home-btn-arrow">→</span>
+          </button>
+
+          <div className="home-or-divider">
+            <span>OR JOIN AN EXISTING TABLE</span>
+          </div>
+
+          {/* Join Existing Room */}
+          <div className="home-join-row">
+            <input
+              type="text"
+              value={roomCodeInput}
+              maxLength={4}
+              placeholder="CODE"
+              aria-label="Room code"
+              onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') onJoinRoom();
+              }}
+              className="home-code-input"
+            />
+            <button className="home-btn-join" onClick={onJoinRoom}>
+              <span>JOIN ROOM</span>
+              <span className="home-btn-arrow">→</span>
+            </button>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

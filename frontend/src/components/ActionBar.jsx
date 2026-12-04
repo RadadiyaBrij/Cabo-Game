@@ -317,7 +317,7 @@ export default function ActionBar({
             ) : (
               <div>
                 <div className="say" style={{ fontSize: '14px', marginBottom: '8px' }}>
-                  👀 Swap the two cards you looked at?
+                  👀 Both cards are revealed on the table (only visible to you). Swap them?
                 </div>
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
                   <button className="btn-primary" onClick={() => onAct('power', { swap: true })}>

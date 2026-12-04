@@ -102,6 +102,16 @@ export default function PlayerSeat({
     if (!k) return null;
     // During initial memorization window, local player's bottom two cards (idx 2 & 3) are always visible
     if (isMe && initialPeekSecondsLeft > 0 && (idx === 2 || idx === 3)) return k;
+    // During King's peek stage (stage 1), reveal both selected cards right where they sit ONLY to the active player
+    if (
+      isMyTurn &&
+      turn?.phase === 'power' &&
+      turn?.power === 'king' &&
+      turn?.stage === 1 &&
+      (card.id === turn.kOwn || card.id === turn.kOther)
+    ) {
+      return k;
+    }
     if ((peekUntil[card.id] || 0) > now) return k;
     return null;
   };

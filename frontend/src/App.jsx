@@ -90,14 +90,40 @@ export default function App() {
     });
 
     s.on('connect', () => {
-      const sess = JSON.parse(localStorage.getItem('cabo_sess') || 'null');
-      if (sess) {
+      const requestedRoom = (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase();
+      let sess = null;
+      try {
+        sess = JSON.parse(localStorage.getItem('cabo_sess') || 'null');
+      } catch {
+        localStorage.removeItem('cabo_sess');
+      }
+
+      // Invite links take precedence over a saved session for a different room.
+      if (requestedRoom && sess?.code?.toUpperCase() !== requestedRoom) {
+        localStorage.removeItem('cabo_sess');
+        roomStateRef.current = null;
+        setRoomState(null);
+        setRoomCodeInput(requestedRoom);
+
+        const name = (localStorage.getItem('cabo_name') || '').trim();
+        if (name) {
+          s.emit('join', { name, code: requestedRoom }, (res) => {
+            if (res?.error) {
+              showToast(res.error);
+              return;
+            }
+            localStorage.setItem('cabo_sess', JSON.stringify({ code: requestedRoom, token: res.token }));
+          });
+        }
+      } else if (sess) {
         s.emit('resume', sess, (res) => {
           if (res?.error) {
             localStorage.removeItem('cabo_sess');
             setRoomState(null);
           }
         });
+      } else if (requestedRoom) {
+        setRoomCodeInput(requestedRoom);
       }
     });
 
@@ -150,13 +176,15 @@ export default function App() {
       }
 
       // Reset selection when turn phase changes
+      const prevKey = lastKeyRef.current;
       const key = t ? `${t.playerId}|${t.phase}|${t.stage}|${t.power}` : '';
-      if (key !== lastKeyRef.current) {
+      if (key !== prevKey) {
         lastKeyRef.current = key;
-        if (!(t?.power === 'king' && t?.stage === 1)) {
-          setSelectedCards({ own: null, other: null });
-        }
+        setSelectedCards({ own: null, other: null });
         setIsReplacing(false);
+        if (prevKey.endsWith('|king') && !key.endsWith('|king')) {
+          setPeekUntil({});
+        }
       }
 
       if (st.phase !== 'over') setHideResults(false);
@@ -166,6 +194,11 @@ export default function App() {
     s.on('peek', (card) => {
       sounds.peek();
       setKnownCards((k) => ({ ...k, [card.id]: card }));
+      const curTurn = roomStateRef.current?.turn;
+      if (curTurn?.phase === 'power' && curTurn?.power === 'king') {
+        // King power reveals both cards directly in-place on the table; do not open modal.
+        return;
+      }
       // Peek displays for 5 seconds (or until initialPeekUntil if in start window)
       const currentInitialPeek = roomStateRef.current?.initialPeekUntil || 0;
       const until = currentInitialPeek > Date.now() ? currentInitialPeek : Date.now() + 5000;
@@ -365,10 +398,6 @@ export default function App() {
 
       if (t.power === 'king') {
         if (t.stage === 0) {
-          if (isTargetCabo && !mine) {
-            showToast("The CABO player's cards are locked from swapping");
-            return;
-          }
           const slot = mine ? 'own' : 'other';
           setSelectedCards((s) => ({ ...s, [slot]: s[slot] === cardId ? null : cardId }));
           sounds.card();
@@ -410,10 +439,11 @@ export default function App() {
     }
   };
 
-  // Render lobby / room screen
+  // Render home page (Create/Join) or active room lobby
   if (!roomState || roomState.phase === 'lobby') {
+    const isHomePage = !roomState;
     return (
-      <div className="cabo-app">
+      <div className={isHomePage ? 'home-stage' : 'cabo-app'}>
         {toastMsg && (
           <div className="toast-container">
             <div className="toast-msg">{toastMsg}</div>
@@ -481,25 +511,11 @@ export default function App() {
   } else if (isMyTurn && roomState.turn?.phase === 'decide' && roomState.turn?.drawn) {
     heldCard = roomState.turn.drawn;
     heldLabel = '🎴 Drawn Card';
-  } else {
+  } else if (!(isMyTurn && roomState.turn?.phase === 'power' && roomState.turn?.power === 'king')) {
     const activePeekIds = Object.keys(peekUntil).filter(
       (cid) => (peekUntil[cid] || 0) > now && knownCards[cid]
     );
-    if (activePeekIds.length > 1 && !isReplacing) {
-      heldCards = activePeekIds.map((cid) => {
-        const owner = roomState.players.find((player) => player.cards.some((ownedCard) => ownedCard.id === cid));
-        return { ...knownCards[cid], ownerName: owner?.name || 'Player' };
-      });
-      heldLabel = '👑 KING PEEK (BOTH CARDS)';
-      heldSeconds = Math.max(0, Math.ceil((Math.max(...activePeekIds.map((cid) => peekUntil[cid] || 0)) - now) / 1000));
-      onPutDownHeld = () => {
-        setPeekUntil((p) => {
-          const next = { ...p };
-          activePeekIds.forEach((cid) => { next[cid] = 0; });
-          return next;
-        });
-      };
-    } else if (activePeekIds.length === 1 && !isReplacing) {
+    if (activePeekIds.length > 0 && !isReplacing) {
       const peekCardId = activePeekIds[0];
       heldCard = knownCards[peekCardId];
       heldLabel = '👀 Secret Peek';
