@@ -1684,32 +1684,313 @@ button, input, select, textarea {
    HOME PAGE (CREATE / JOIN ROOM ONLY)
    Dark Obsidian Editorial + Depth Floating Cards
    ============================================= */
+body.home-body-felt {
+  background: #072219;
+}
+
 .home-stage {
   position: relative;
   min-height: 100vh;
   width: 100%;
-  overflow-x: hidden;
-  background:
-    radial-gradient(circle at 28% 42%, rgba(28, 45, 66, 0.72) 0%, rgba(12, 19, 28, 0.94) 48%, #070b10 100%),
-    #070b10;
+  overflow-x: clip;
+  background-color: #072219;
   color: #f8fafc;
+}
+
+/* =============================================
+   PINNED 3D SCROLL SEQUENCE HERO (SECTION 1)
+   Full-Viewport Bleed + Floating UI Scrims
+   ============================================= */
+.hero-seq-section {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 540px;
+  background-color: #072219;
+  overflow: hidden;
+  --hero-mx: 50%;
+  --hero-my: 50%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-seq-section.has-custom-cursor {
+    cursor: none;
+  }
+  .hero-seq-section.has-custom-cursor a,
+  .hero-seq-section.has-custom-cursor button {
+    cursor: none;
+  }
+}
+
+.hero-seq-canvas-wrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.hero-seq-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-seq-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 56%,
+    rgba(7, 34, 25, 0.45) 84%,
+    #072219 100%
+  );
+}
+
+.hero-seq-bg-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(
+    560px circle at var(--hero-mx) var(--hero-my),
+    rgba(52, 211, 153, 0.08) 0%,
+    rgba(245, 196, 81, 0.03) 34%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.hero-seq-section.has-custom-cursor .hero-seq-bg-glow {
+  opacity: 1;
+}
+
+.hero-custom-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(245, 196, 81, 0.85);
+  background: radial-gradient(circle, rgba(245, 196, 81, 0.18) 0%, transparent 70%);
+  box-shadow: 0 0 18px rgba(245, 196, 81, 0.25);
+  pointer-events: none;
+  z-index: 120;
+  opacity: 0;
+  transition: opacity 0.2s ease, width 0.2s ease, height 0.2s ease, margin 0.2s ease, border-color 0.2s ease;
+  will-change: transform;
+}
+
+.hero-custom-cursor::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: #fde68a;
+}
+
+.hero-custom-cursor.is-visible {
+  opacity: 1;
+}
+
+.hero-custom-cursor.is-button-hover {
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  margin-top: -24px;
+  border-color: #fde68a;
+  box-shadow: 0 0 26px rgba(245, 196, 81, 0.45);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .hero-custom-cursor,
+  .hero-seq-bg-glow {
+    display: none !important;
+  }
+}
+
+.hero-seq-top-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 20, 15, 0.72) 0%,
+    rgba(4, 20, 15, 0.34) 62%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.hero-seq-topbar {
+  position: relative;
+  width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 16px 28px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: auto;
+}
+
+.hero-playnow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 212, 119, 0.7);
+  background: linear-gradient(135deg, #f8d477 0%, #e5a93c 100%);
+  color: #062119;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(229, 169, 60, 0.28);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-playnow-btn:hover {
+    transform: scale(1.05) translateY(-1px);
+    filter: brightness(1.07);
+    box-shadow: 0 10px 28px rgba(245, 196, 81, 0.48);
+  }
+}
+
+.hero-playnow-arrow {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.hero-seq-loader {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(7, 34, 25, 0.85);
+  border: 1px solid rgba(245, 196, 81, 0.35);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  backdrop-filter: blur(8px);
+}
+
+.hero-loader-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f5c451;
+  animation: pulse 1.2s infinite;
+}
+
+.hero-seq-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  width: 100%;
+  padding: 36px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  background: linear-gradient(
+    0deg,
+    rgba(7, 34, 25, 0.88) 0%,
+    rgba(7, 34, 25, 0.44) 58%,
+    transparent 100%
+  );
+}
+
+.hero-scroll-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.6px;
+  color: rgba(248, 250, 252, 0.78);
+  transition: opacity 0.2s ease;
+}
+
+.hero-scroll-chevron {
+  color: #f5c451;
+  animation: hero-cue-bob 1.8s ease-in-out infinite;
+}
+
+@keyframes hero-cue-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+
+.hero-seq-progress-track {
+  width: min(220px, 50vw);
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.hero-seq-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #34d399, #f5c451);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+/* Section 2 Wrapper: seamless blend from #072219 hero into Create/Join Table */
+.home-play-wrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #072219 0%, #071b18 18%, #0b1118 48%, #070b10 100%);
 }
 
 .home-shell {
   position: relative;
   max-width: 1180px;
-  min-height: 100vh;
+  min-height: 92vh;
   margin: 0 auto;
-  padding: 22px 28px 48px;
+  padding: 42px 28px 56px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   z-index: 2;
 }
 
-/* Subtle orbital rings & gold dots */
+/* Subtle orbital rings & gold dots scoped to Section 2 */
 .home-orbit-ring {
-  position: fixed;
+  position: absolute;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.045);
   pointer-events: none;
@@ -1744,7 +2025,7 @@ button, input, select, textarea {
 }
 
 .home-left-markers {
-  position: fixed;
+  position: absolute;
   left: 22px;
   top: 50%;
   transform: translateY(-50%);
@@ -1787,8 +2068,8 @@ button, input, select, textarea {
 }
 
 .home-logo-badge {
-  width: 184px;
-  height: 78px;
+  width: 164px;
+  height: 70px;
   background: transparent;
   border: none;
   box-shadow: none;
@@ -1797,7 +2078,7 @@ button, input, select, textarea {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-left: -18px;
+  margin-left: 0;
 }
 
 .home-logo-img {
@@ -1805,7 +2086,7 @@ button, input, select, textarea {
   height: 100%;
   object-fit: contain;
   object-position: center;
-  transform: scale(1.26);
+  transform: scale(1.12);
   transform-origin: center;
   display: block;
 }
@@ -1895,172 +2176,19 @@ button, input, select, textarea {
 .home-depth-scene {
   position: relative;
   width: 100%;
-  max-width: 560px;
-  height: 310px;
+  max-width: 600px;
+  height: 340px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 4px 0 18px;
-  perspective: 1400px;
+  margin: 0 0 14px;
 }
 
-/* Interactive 3D Floating SVG Playing Cards */
-.home-float-card {
-  position: absolute;
-  width: 128px;
-  aspect-ratio: 5 / 7;
-  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.78));
-  will-change: transform;
-  transition: z-index 0s, opacity 0.25s ease, filter 0.25s ease;
-}
-
-.home-float-card:hover {
-  z-index: 30 !important;
-  opacity: 1 !important;
-  filter: drop-shadow(0 28px 44px rgba(0, 0, 0, 0.9));
-}
-
-.home-3d-stage {
-  width: 100%;
-  height: 100%;
-  perspective: 1000px;
-  transform-style: preserve-3d;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  cursor: pointer;
-  outline: none;
-  will-change: transform;
-}
-
-.home-3d-stage.is-popping {
-  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.home-3d-stage:focus-visible .home-3d-face img {
-  outline: 2.5px solid #f5c451;
-  outline-offset: 2px;
-}
-
-.home-3d-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform 0.62s cubic-bezier(0.22, 1.28, 0.36, 1);
-  will-change: transform;
-}
-
-.home-3d-inner.is-flipped {
-  transform: rotateY(180deg);
-}
-
-.home-3d-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  border-radius: 11px;
-  overflow: hidden;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-}
-
-.home-3d-front {
-  transform: rotateY(0deg);
-}
-
-.home-3d-back {
-  transform: rotateY(180deg);
-}
-
-.home-3d-face img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.home-3d-deck-canvas {
   display: block;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  user-select: none;
-}
-
-.home-3d-foil {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  transition: opacity 0.25s ease;
-  border-radius: 11px;
-}
-
-/* Individual depth positions & floating animations */
-.home-card-back {
-  width: 114px;
-  left: 6%;
-  top: 40px;
-  z-index: 2;
-  opacity: 0.72;
-  animation: home-float-back 7.5s ease-in-out infinite;
-}
-
-.home-card-queen {
-  width: 126px;
-  right: 11%;
-  bottom: 24px;
-  z-index: 4;
-  opacity: 0.94;
-  animation: home-float-queen 6.8s ease-in-out infinite;
-}
-
-.home-card-king {
-  width: 138px;
-  left: 22%;
-  bottom: 18px;
-  z-index: 8;
-  animation: home-float-king 5.8s ease-in-out infinite;
-}
-
-.home-card-ace {
-  width: 152px;
-  left: 42%;
-  top: 12px;
-  z-index: 10;
-  animation: home-float-ace 5.2s ease-in-out infinite;
-}
-
-.home-card-ace .home-3d-face img {
-  border: 1.5px solid rgba(245, 196, 81, 0.55);
-  box-shadow: 0 0 34px rgba(245, 196, 81, 0.16);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-card-ace,
-  .home-card-king,
-  .home-card-queen,
-  .home-card-back {
-    animation: none;
-  }
-  .home-3d-inner,
-  .home-3d-stage {
-    transition: none;
-  }
-}
-
-@keyframes home-float-ace {
-  0%, 100% { transform: translateY(0px) rotate(-7deg); }
-  50%      { transform: translateY(-14px) rotate(-4deg); }
-}
-
-@keyframes home-float-king {
-  0%, 100% { transform: translateY(0px) rotate(12deg); }
-  50%      { transform: translateY(11px) rotate(15deg); }
-}
-
-@keyframes home-float-queen {
-  0%, 100% { transform: translateY(0px) rotate(18deg); }
-  50%      { transform: translateY(-10px) rotate(14deg); }
-}
-
-@keyframes home-float-back {
-  0%, 100% { transform: translateY(0px) rotate(-21deg); }
-  50%      { transform: translateY(8px) rotate(-18deg); }
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
 }
 
 .home-hero-sub {
@@ -2352,8 +2480,23 @@ button, input, select, textarea {
 }
 
 @media (max-width: 900px) {
+  .hero-seq-topbar {
+    padding: 12px 16px 16px;
+  }
+  .home-logo-badge {
+    width: 132px;
+    height: 58px;
+    margin-left: 0;
+  }
+  .home-brand-copy {
+    display: none;
+  }
+  .hero-playnow-btn {
+    padding: 8px 13px;
+    font-size: 12px;
+  }
   .home-shell {
-    padding: 16px 16px 36px;
+    padding: 28px 16px 42px;
   }
   .home-left-markers {
     display: none;
@@ -2367,20 +2510,8 @@ button, input, select, textarea {
     text-align: center;
   }
   .home-depth-scene {
-    height: 240px;
-    max-width: 420px;
-  }
-  .home-card-ace {
-    width: 112px;
-  }
-  .home-card-king {
-    width: 100px;
-  }
-  .home-card-queen {
-    width: 92px;
-  }
-  .home-card-back {
-    width: 82px;
+    height: 250px;
+    max-width: 440px;
   }
 }
 

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Volume2, VolumeX, BookOpen, Users, LogOut, Sparkles } from 'lucide-react';
-import caboLogoImg from '../assets/cabo-logo.svg';
-import { getCardSvg, getCardBackSvg } from '../utils/cardAssets';
 import HomeCard3D from './HomeCard3D';
+import ScrollHeroSequence from './ScrollHeroSequence';
 
 export default function Lobby({
   roomState,
@@ -168,49 +167,35 @@ export default function Lobby({
   }
 
   // Not in a room: Home Page (Create Room / Join Room)
-  const aceSpades = getCardSvg('A', 'S');
-  const redKing = getCardSvg('K', 'H');
-  const queenDiamonds = getCardSvg('Q', 'D');
-  const jackClubs = getCardSvg('J', 'C');
-  const cardBack = getCardBackSvg();
-
   return (
-    <div className="home-shell">
-      {/* Subtle geometric orbital rings & gold node accents */}
-      <div className="home-orbit-ring home-orbit-1" aria-hidden="true" />
-      <div className="home-orbit-ring home-orbit-2" aria-hidden="true" />
-      <div className="home-orbit-ring home-orbit-3" aria-hidden="true" />
-      <div className="home-left-markers" aria-hidden="true">
-        <span className="home-dot-sm" />
-        <span className="home-dot-ring" />
-        <span className="home-dot-sm" />
-      </div>
+    <>
+      {/* 1. Full-Screen Scroll-Controlled 3D Card Sequence Hero */}
+      <ScrollHeroSequence
+        soundEnabled={soundEnabled}
+        onToggleSound={onToggleSound}
+        onOpenRules={onOpenRules}
+        onPlayNowClick={() => {
+          document
+            .getElementById('home-play-section')
+            ?.scrollIntoView({ behavior: 'smooth' });
+        }}
+      />
 
-      {/* Top Navigation Bar */}
-      <header className="home-topbar">
-        <div className="home-brand">
-          <div className="home-logo-badge" title="CABO Online">
-            <img src={caboLogoImg} alt="CABO Logo" className="home-logo-img" draggable={false} />
+      {/* 2. Interactive 3D Deck + Create / Join Room Section */}
+      <div id="home-play-section" className="home-play-wrap">
+        <div className="home-shell">
+          {/* Subtle geometric orbital rings & gold node accents */}
+          <div className="home-orbit-ring home-orbit-1" aria-hidden="true" />
+          <div className="home-orbit-ring home-orbit-2" aria-hidden="true" />
+          <div className="home-orbit-ring home-orbit-3" aria-hidden="true" />
+          <div className="home-left-markers" aria-hidden="true">
+            <span className="home-dot-sm" />
+            <span className="home-dot-ring" />
+            <span className="home-dot-sm" />
           </div>
-          <div className="home-brand-copy">
-            <div className="home-brand-kicker">TACTICAL MEMORY CARD GAME</div>
-            <div className="home-brand-sub">MULTIPLAYER TABLE</div>
-          </div>
-        </div>
 
-        <div className="home-topbar-actions">
-          <button className="home-icon-btn" onClick={onOpenRules} title="Game Rules">
-            <BookOpen size={17} />
-            <span>Rules</span>
-          </button>
-          <button className="home-icon-btn" onClick={onToggleSound} title="Toggle Sound">
-            {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Split Hero + Create/Join Panel */}
-      <main className="home-grid">
+          {/* Main Split Hero + Create/Join Panel */}
+          <main className="home-grid">
         {/* Left: Depth-Layered Floating Cards */}
         <section className="home-hero">
           <div className="home-eyebrow">
@@ -223,33 +208,7 @@ export default function Lobby({
             <span>CALL</span>
           </div>
 
-          <div className="home-depth-scene">
-            <HomeCard3D
-              frontSrc={jackClubs}
-              backSrc={cardBack}
-              label="Jack of Clubs"
-              className="home-card-back"
-              initialFlipped={true}
-            />
-            <HomeCard3D
-              frontSrc={queenDiamonds}
-              backSrc={cardBack}
-              label="Queen of Diamonds"
-              className="home-card-queen"
-            />
-            <HomeCard3D
-              frontSrc={redKing}
-              backSrc={cardBack}
-              label="King of Hearts"
-              className="home-card-king"
-            />
-            <HomeCard3D
-              frontSrc={aceSpades}
-              backSrc={cardBack}
-              label="Ace of Spades"
-              className="home-card-ace"
-            />
-          </div>
+          <HomeCard3D />
 
           <p className="home-hero-sub">
             Remember your hand, read your rivals, and lock in the lowest score before someone calls <strong>CABO</strong>.
@@ -330,8 +289,10 @@ export default function Lobby({
             </button>
           </div>
         </section>
-      </main>
-    </div>
+          </main>
+        </div>
+      </div>
+    </>
   );
 }
 

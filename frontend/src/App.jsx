@@ -82,6 +82,11 @@ export default function App() {
     localStorage.setItem('cabo_server', serverUrl);
   }, [serverUrl]);
 
+  useEffect(() => {
+    document.body.classList.toggle('home-body-felt', !roomState);
+    return () => document.body.classList.remove('home-body-felt');
+  }, [roomState]);
+
   // Connect socket
   useEffect(() => {
     const s = io(serverUrl, {
