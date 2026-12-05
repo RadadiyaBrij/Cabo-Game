@@ -303,14 +303,14 @@ function handleMatch(room, p, m) {
 
   if (room.opp.state === 'claimed') {
     penalty(room, p, `tried to match ${f.owner.id === p.id ? 'their' : f.owner.name + "'s"} ${cname(f.card)}, but was too late (already claimed)`);
-    animBroadcast(room, { type: 'fumble', actorId: p.id, actorName: p.name, targetId: f.owner.id, cardIdx: f.idx });
+    animBroadcast(room, { type: 'fumble', actorId: p.id, actorName: p.name, targetId: f.owner.id, cardIdx: f.idx, cardId: f.card.id });
     return null;
   }
   // All Kings match each other, even though red and black Kings score differently.
   const kingMatchesKing = f.card.rank === 'K' && (room.opp.value === -1 || room.opp.value === 13);
   if (f.card.value !== room.opp.value && !kingMatchesKing) {
     penalty(room, p, `fumbled! Tried to match with ${f.owner.id === p.id ? 'their' : f.owner.name + "'s"} ${cname(f.card)} (value: ${f.card.value}), but needed value ${room.opp.value}`);
-    animBroadcast(room, { type: 'fumble', actorId: p.id, actorName: p.name, targetId: f.owner.id, cardIdx: f.idx });
+    animBroadcast(room, { type: 'fumble', actorId: p.id, actorName: p.name, targetId: f.owner.id, cardIdx: f.idx, cardId: f.card.id });
     return null;
   }
   // success
@@ -318,7 +318,7 @@ function handleMatch(room, p, m) {
   const cardIdx = f.idx;
   f.owner.cards.splice(f.idx, 1);
   room.discard.push(f.card);
-  animBroadcast(room, { type: 'match', actorId: p.id, actorName: p.name, targetId, cardIdx });
+  animBroadcast(room, { type: 'match', actorId: p.id, actorName: p.name, targetId, cardIdx, cardId: f.card.id });
   if (inFinal && isCaller) {
     room.opp = { state: 'open', value: f.card.value };
     log(room, `🎯 ${p.name} (CABO) matched and discarded ${cname(f.card)} (value: ${f.card.value}) in the final window!`);
@@ -349,7 +349,7 @@ function handlePower(room, p, t, m) {
       if (!f) return 'Click one of your own cards';
       peek(p, f.card);
       log(room, `${p.name} looked at one of their own cards.`);
-      animBroadcast(room, { type: 'peek_own', actorId: p.id, actorName: p.name, cardIdx: f.idx });
+      animBroadcast(room, { type: 'peek_own', actorId: p.id, actorName: p.name, cardIdx: f.idx, cardId: f.card.id });
       done();
       return null;
     }
@@ -359,7 +359,7 @@ function handlePower(room, p, t, m) {
       peek(p, f.card);
       log(room, `${p.name} looked at one of ${f.owner.name}'s cards.`);
       // Only broadcast WHO peeked and WHOSE card — NOT the card value (stays private)
-      animBroadcast(room, { type: 'peek_other', actorId: p.id, actorName: p.name, targetId: f.owner.id, targetName: f.owner.name, cardIdx: f.idx });
+      animBroadcast(room, { type: 'peek_other', actorId: p.id, actorName: p.name, targetId: f.owner.id, targetName: f.owner.name, cardIdx: f.idx, cardId: f.card.id });
       done();
       return null;
     }
@@ -371,7 +371,17 @@ function handlePower(room, p, t, m) {
       if (b.owner.id === room.caller) return "The CABO player's cards are locked from swapping";
       swapCards(a, b);
       log(room, `${p.name} blind-swapped a card with ${b.owner.name}.`);
-      animBroadcast(room, { type: 'swap', actorId: p.id, actorName: p.name, targetId: b.owner.id, targetName: b.owner.name, ownIdx: a.idx, otherIdx: b.idx });
+      animBroadcast(room, {
+        type: 'swap',
+        actorId: p.id,
+        actorName: p.name,
+        targetId: b.owner.id,
+        targetName: b.owner.name,
+        ownIdx: a.idx,
+        otherIdx: b.idx,
+        ownCardId: a.owner.cards[a.idx].id,
+        otherCardId: b.owner.cards[b.idx].id,
+      });
       done();
       return null;
     }
@@ -383,7 +393,7 @@ function handlePower(room, p, t, m) {
         t.target = f.card.id;
         t.stage = 1;
         log(room, `${p.name} looked at one of ${f.owner.name}'s cards.`);
-        animBroadcast(room, { type: 'peek_other', actorId: p.id, actorName: p.name, targetId: f.owner.id, targetName: f.owner.name, cardIdx: f.idx });
+        animBroadcast(room, { type: 'peek_other', actorId: p.id, actorName: p.name, targetId: f.owner.id, targetName: f.owner.name, cardIdx: f.idx, cardId: f.card.id });
         return null;
       }
       if (m.swapOwn == null) { log(room, `${p.name} chose not to swap.`); done(); return null; }
@@ -397,7 +407,17 @@ function handlePower(room, p, t, m) {
       }
       swapCards(a, b);
       log(room, `${p.name} swapped a card with ${b.owner.name}.`);
-      animBroadcast(room, { type: 'swap', actorId: p.id, actorName: p.name, targetId: b.owner.id, targetName: b.owner.name, ownIdx: a.idx, otherIdx: b.idx });
+      animBroadcast(room, {
+        type: 'swap',
+        actorId: p.id,
+        actorName: p.name,
+        targetId: b.owner.id,
+        targetName: b.owner.name,
+        ownIdx: a.idx,
+        otherIdx: b.idx,
+        ownCardId: a.owner.cards[a.idx].id,
+        otherCardId: b.owner.cards[b.idx].id,
+      });
       done();
       return null;
     }
@@ -411,7 +431,17 @@ function handlePower(room, p, t, m) {
         t.kOther = b.card.id;
         t.stage = 1;
         log(room, `${p.name} looked at one of their cards and one of ${b.owner.name}'s.`);
-        animBroadcast(room, { type: 'peek_both', actorId: p.id, actorName: p.name, targetId: b.owner.id, targetName: b.owner.name, ownIdx: a.idx, otherIdx: b.idx });
+        animBroadcast(room, {
+          type: 'peek_both',
+          actorId: p.id,
+          actorName: p.name,
+          targetId: b.owner.id,
+          targetName: b.owner.name,
+          ownIdx: a.idx,
+          otherIdx: b.idx,
+          ownCardId: a.card.id,
+          otherCardId: b.card.id,
+        });
         return null;
       }
       if (!m.swap) { log(room, `${p.name} chose not to swap.`); done(); return null; }
@@ -424,7 +454,17 @@ function handlePower(room, p, t, m) {
       }
       swapCards(a, b);
       log(room, `${p.name} swapped a card with ${b.owner.name}.`);
-      animBroadcast(room, { type: 'swap', actorId: p.id, actorName: p.name, targetId: b.owner.id, targetName: b.owner.name, ownIdx: a.idx, otherIdx: b.idx });
+      animBroadcast(room, {
+        type: 'swap',
+        actorId: p.id,
+        actorName: p.name,
+        targetId: b.owner.id,
+        targetName: b.owner.name,
+        ownIdx: a.idx,
+        otherIdx: b.idx,
+        ownCardId: a.owner.cards[a.idx].id,
+        otherCardId: b.owner.cards[b.idx].id,
+      });
       done();
       return null;
     }
@@ -535,7 +575,7 @@ function handleAct(room, p, m) {
       target.cards.push({ ...givenCard, slot: firstFreeCardSlot(target) });
       room.pendingGive = null;
       log(room, `${p.name} gave a card to ${target.name}.`);
-      animBroadcast(room, { type: 'give', actorId: p.id, actorName: p.name, targetId: target.id, cardIdx: idx });
+      animBroadcast(room, { type: 'give', actorId: p.id, actorName: p.name, targetId: target.id, cardIdx: idx, cardId: givenCard.id });
       return null;
     }
   }

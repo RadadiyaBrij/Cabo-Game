@@ -1,6 +1,65 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { POWER_TEXT, powerForRank } from '../utils/constants';
-import { RefreshCw, Trash2, Zap, ArrowRight, ShieldCheck, Check } from 'lucide-react';
+import { RefreshCw, Trash2, Zap, ArrowRight, Eye, Shuffle, Flag, Lock, Clock, X } from 'lucide-react';
+
+function DrawCardGoldIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="turn-banner-svg"
+    >
+      <rect
+        x="4"
+        y="3"
+        width="13"
+        height="18"
+        rx="2.5"
+        stroke="#F0A030"
+        strokeWidth="1.8"
+        fill="rgba(240, 160, 48, 0.14)"
+      />
+      <path
+        d="M8 8.5h5M8 12h3.5"
+        stroke="#FFE29A"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M17 14l3-3m0 0l-3-3m3 3H12.5"
+        stroke="#FFE29A"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function WaitingTurnIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="turn-banner-svg muted"
+    >
+      <circle cx="12" cy="12" r="9" stroke="#9FB0C0" strokeWidth="1.8" />
+      <path
+        d="M12 7.5V12l3 2"
+        stroke="#FFE29A"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 export default function ActionBar({
   turn,
@@ -15,36 +74,67 @@ export default function ActionBar({
   onDismissInitialPeek,
   onAct,
 }) {
+  const [showCaboConfirm, setShowCaboConfirm] = useState(false);
+
+  useEffect(() => {
+    if (turn?.phase !== 'end' || caboCallerId) {
+      setShowCaboConfirm(false);
+    }
+  }, [turn?.phase, caboCallerId]);
+
+  useEffect(() => {
+    if (!showCaboConfirm) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowCaboConfirm(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCaboConfirm]);
+
   const getPlayerName = (id) => players.find((p) => p.id === id)?.name || '?';
+
+  // Build stable transition key so turn/phase changes trigger the 200ms fade + slide-up
+  const bannerKey = initialPeekSecondsLeft > 0
+    ? 'initial-peek'
+    : pendingGive
+      ? `give-${pendingGive.from}-${pendingGive.to}`
+      : `${turn?.playerId || 'none'}-${turn?.phase || 'idle'}-${isReplacing ? 'rep' : 'act'}-${turn?.stage || 0}`;
 
   // 1. Initial 10-Second Memorization Window
   if (initialPeekSecondsLeft > 0) {
     return (
-      <div
-        className="glass-panel bar"
-        style={{
-          padding: '16px 20px',
-          margin: '12px 0',
-          textAlign: 'center',
-          background: 'rgba(15, 23, 42, 0.92)',
-          border: '2px solid #38bdf8',
-          boxShadow: '0 0 25px rgba(56, 189, 248, 0.35)',
-        }}
+      <section
+        key={bannerKey}
+        className="turn-banner turn-banner-accent"
+        role="status"
+        aria-live="polite"
       >
-        <div className="retro-assignment-tag">YOUR FIRST ASSIGNMENT</div>
-        <div className="retro-headline" style={{ color: '#fde047', margin: '4px 0 6px', fontSize: '20px' }}>
-          🧠 MEMORIZE YOUR TWO BOTTOM CARDS ({initialPeekSecondsLeft}S REMAINING)
+        <div className="turn-banner-header">
+          <span className="turn-pill turn-pill-live">
+            <span className="turn-pill-dot" aria-hidden="true" />
+            INITIAL PEEK · {initialPeekSecondsLeft}S LEFT
+          </span>
         </div>
-        <div className="retro-subtext" style={{ marginBottom: '12px' }}>
-          Both bottom cards are revealed in the modal above and highlighted on the table. They flip face-down when the timer ends!
+        <div className="turn-banner-main">
+          <Eye size={22} className="turn-banner-lucide" aria-hidden="true" />
+          <h2 className="turn-banner-heading">
+            Memorize your bottom two cards
+          </h2>
         </div>
-        <div style={{ maxWidth: '340px', margin: '0 auto' }}>
-          <button className="btn-retro-action" onClick={onDismissInitialPeek}>
-            <span>I'VE MEMORIZED THEM</span>
-            <span className="retro-arrow">→</span>
+        <p className="turn-banner-sub">
+          Both bottom cards are highlighted on the table and flip face-down when the timer ends.
+        </p>
+        <div className="turn-banner-actions">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={onDismissInitialPeek}
+          >
+            <span>I&apos;ve Memorized Them</span>
+            <ArrowRight size={17} aria-hidden="true" />
           </button>
         </div>
-      </div>
+      </section>
     );
   }
 
@@ -52,22 +142,32 @@ export default function ActionBar({
   if (pendingGive) {
     const isMeGiver = pendingGive.from === turn?.playerId;
     return (
-      <div
-        className="glass-panel bar"
-        style={{
-          padding: '16px',
-          margin: '10px 0',
-          textAlign: 'center',
-          background: 'linear-gradient(90deg, #0f766e, #065f46)',
-          border: '2px solid #34d399',
-        }}
+      <section
+        key={bannerKey}
+        className="turn-banner turn-banner-felt"
+        role="status"
+        aria-live="polite"
       >
-        <div className="say" style={{ fontSize: '15px', fontWeight: 800, color: '#fde047' }}>
-          {isMeGiver
-            ? `✅ Opponent card matched! Click one of YOUR cards to give to ${getPlayerName(pendingGive.to)} as compensation.`
-            : `Waiting for ${getPlayerName(pendingGive.from)} to give a compensation card to ${getPlayerName(pendingGive.to)}...`}
+        <div className="turn-banner-header">
+          <span className={`turn-pill ${isMeGiver ? 'turn-pill-live' : 'turn-pill-wait'}`}>
+            <span className="turn-pill-dot" aria-hidden="true" />
+            {isMeGiver ? 'ACTION REQUIRED' : 'COMPENSATION PENDING'}
+          </span>
         </div>
-      </div>
+        <div className="turn-banner-main">
+          <DrawCardGoldIcon />
+          <h2 className="turn-banner-heading">
+            {isMeGiver
+              ? `Opponent card matched — give one card to ${getPlayerName(pendingGive.to)}`
+              : `Waiting for ${getPlayerName(pendingGive.from)} to give a card to ${getPlayerName(pendingGive.to)}`}
+          </h2>
+        </div>
+        {isMeGiver && (
+          <p className="turn-banner-sub">
+            Click any card in your hand on the table to transfer it as compensation.
+          </p>
+        )}
+      </section>
     );
   }
 
@@ -78,29 +178,52 @@ export default function ActionBar({
     const activePlayerName = getPlayerName(turn.playerId);
     const isFinalPhase = turn.phase === 'final';
     return (
-      <div className="glass-panel bar" style={{ padding: '12px 16px', margin: '10px 0', textAlign: 'center' }}>
-        <div className="say" style={{ fontSize: '14px', opacity: 0.9 }}>
-          Waiting for <strong>{activePlayerName}</strong>
-          {isFinalPhase ? ' (CABO Final Opportunity Window)' : ''}...
-          <div style={{ fontSize: '12px', opacity: 0.75, marginTop: '3px' }}>
-            💡 You can click "⚡ Match Discard" (or press M) to match any card with the discard pile!
-          </div>
+      <section
+        key={bannerKey}
+        className="turn-banner turn-banner-waiting"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="turn-banner-header">
+          <span className="turn-pill turn-pill-wait">
+            <span className="turn-pill-dot" aria-hidden="true" />
+            {isFinalPhase
+              ? `FINAL WINDOW · ${activePlayerName.toUpperCase()}`
+              : `WAITING · ${activePlayerName.toUpperCase()}'S TURN`}
+          </span>
         </div>
-      </div>
+        <div className="turn-banner-main">
+          <WaitingTurnIcon />
+          <h2 className="turn-banner-heading">
+            Waiting for {activePlayerName} to play
+          </h2>
+        </div>
+      </section>
     );
   }
 
   // 4. My Turn: Draw Phase
   if (turn.phase === 'draw') {
     return (
-      <div className="glass-panel bar" style={{ padding: '14px', margin: '10px 0', textAlign: 'center' }}>
-        <div className="say" style={{ fontSize: '15px', fontWeight: 800, color: '#fde047' }}>
-          👉 Your turn: Click the Draw Deck in the center to draw a card.
+      <section
+        key={bannerKey}
+        className="turn-banner turn-banner-active"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="turn-banner-header">
+          <span className="turn-pill turn-pill-live">
+            <span className="turn-pill-dot" aria-hidden="true" />
+            YOUR TURN
+          </span>
         </div>
-        <div style={{ fontSize: '12px', opacity: 0.75, marginTop: '2px' }}>
-          (Any player can still click "Match Discard" or press M to match the top discard)
+        <div className="turn-banner-main">
+          <DrawCardGoldIcon />
+          <h2 className="turn-banner-heading">
+            Draw a card from the center deck
+          </h2>
         </div>
-      </div>
+      </section>
     );
   }
 
@@ -110,49 +233,80 @@ export default function ActionBar({
 
     if (isReplacing) {
       return (
-        <div
-          className="glass-panel bar"
-          style={{
-            padding: '16px',
-            margin: '10px 0',
-            textAlign: 'center',
-            background: 'rgba(6, 182, 212, 0.15)',
-            border: '2px solid #06b6d4',
-          }}
+        <section
+          key={bannerKey}
+          className="turn-banner turn-banner-active"
+          role="status"
+          aria-live="polite"
         >
-          <div className="say" style={{ fontSize: '16px', fontWeight: 800, color: '#22d3ee', marginBottom: '8px' }}>
-            🔄 Click one of YOUR cards to replace it with the drawn card ({turn.drawn?.rank})
+          <div className="turn-banner-header">
+            <span className="turn-pill turn-pill-live">
+              <span className="turn-pill-dot" aria-hidden="true" />
+              YOUR TURN · SWAP CARD
+            </span>
           </div>
-          <button className="btn-ghost" onClick={() => setIsReplacing(false)}>
-            Cancel Replace
-          </button>
-        </div>
+          <div className="turn-banner-main">
+            <RefreshCw size={22} className="turn-banner-lucide" aria-hidden="true" />
+            <h2 className="turn-banner-heading">
+              Click one of your cards to replace with {turn.drawn?.rank}
+            </h2>
+          </div>
+          <div className="turn-banner-actions">
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setIsReplacing(false)}
+            >
+              Cancel Replace
+            </button>
+          </div>
+        </section>
       );
     }
 
     return (
-      <div className="glass-panel bar" style={{ padding: '16px', margin: '10px 0', textAlign: 'center' }}>
-        <div className="say" style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>
-          You drew <span style={{ color: '#fde047', fontSize: '18px' }}>{turn.drawn?.rank}</span>. Choose an action:
+      <section
+        key={bannerKey}
+        className="turn-banner turn-banner-active"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="turn-banner-header">
+          <span className="turn-pill turn-pill-live">
+            <span className="turn-pill-dot" aria-hidden="true" />
+            YOUR TURN · CARD DRAWN
+          </span>
         </div>
-        <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <button className="btn-primary" onClick={() => setIsReplacing(true)}>
-            <RefreshCw size={18} /> Replace One of My Cards
-          </button>
-          <button
-            className="btn-primary"
-            style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)', color: '#fff' }}
-            onClick={() => onAct('discard')}
-          >
-            <Trash2 size={18} /> Discard Drawn Card
-          </button>
+        <div className="turn-banner-main">
+          <DrawCardGoldIcon />
+          <h2 className="turn-banner-heading">
+            You drew <span className="turn-card-highlight">{turn.drawn?.rank}</span> — choose an action
+          </h2>
         </div>
         {power && (
-          <div style={{ fontSize: '12px', color: '#fde047', marginTop: '8px' }}>
-            ⚡ Note: Discarding will give you the option to activate its special power ({POWER_TEXT[power]})!
-          </div>
+          <p className="turn-banner-sub">
+            Discarding unlocks special power: <strong className="turn-sub-strong">{POWER_TEXT[power]}</strong>
+          </p>
         )}
-      </div>
+        <div className="turn-banner-actions">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => setIsReplacing(true)}
+          >
+            <RefreshCw size={17} aria-hidden="true" />
+            <span>Replace One of My Cards</span>
+          </button>
+          <button
+            type="button"
+            className="btn-danger"
+            onClick={() => onAct('discard')}
+          >
+            <Trash2 size={17} aria-hidden="true" />
+            <span>Discard Drawn Card</span>
+          </button>
+        </div>
+      </section>
     );
   }
 
@@ -160,31 +314,45 @@ export default function ActionBar({
   if (turn.phase === 'power_prompt') {
     const pw = turn.power;
     return (
-      <div
-        className="glass-panel bar"
-        style={{
-          padding: '16px',
-          margin: '10px 0',
-          textAlign: 'center',
-          background: 'rgba(245, 158, 11, 0.15)',
-          border: '2px solid #f59e0b',
-        }}
+      <section
+        key={bannerKey}
+        className="turn-banner turn-banner-active"
+        role="status"
+        aria-live="polite"
       >
-        <div className="say" style={{ fontSize: '16px', fontWeight: 800, color: '#fde047', marginBottom: '6px' }}>
-          ⚡ Card discarded! Special power available: {POWER_TEXT[pw]}
+        <div className="turn-banner-header">
+          <span className="turn-pill turn-pill-live">
+            <span className="turn-pill-dot" aria-hidden="true" />
+            YOUR TURN · POWER READY
+          </span>
         </div>
-        <div style={{ fontSize: '12.5px', opacity: 0.85, marginBottom: '12px' }}>
-          Match window is open right now! You can click any matching card, or activate your power:
+        <div className="turn-banner-main">
+          <Zap size={22} className="turn-banner-lucide" aria-hidden="true" />
+          <h2 className="turn-banner-heading">
+            Power available: {POWER_TEXT[pw]}
+          </h2>
         </div>
-        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <button className="btn-primary" onClick={() => onAct('usePower')}>
-            <Zap size={18} /> ✨ Use Power
+        <p className="turn-banner-sub">
+          Match window is open — match any card on the table or activate your card power.
+        </p>
+        <div className="turn-banner-actions">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => onAct('usePower')}
+          >
+            <Zap size={17} aria-hidden="true" />
+            <span>Use Power</span>
           </button>
-          <button className="btn-ghost" onClick={() => onAct('skipPower')}>
-            Skip Power
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => onAct('skipPower')}
+          >
+            <span>Skip Power</span>
           </button>
         </div>
-      </div>
+      </section>
     );
   }
 
@@ -220,171 +388,341 @@ export default function ActionBar({
     }
 
     return (
-      <div className={`glass-panel bar power-bar-${pw}`} style={{ padding: '16px', margin: '10px 0', textAlign: 'center', border: '2px solid', borderRadius: '14px' }}>
-        <div className="say" style={{ fontSize: '15px', fontWeight: 800, color: '#fde047', marginBottom: '8px' }}>
-          ⚡ Power Active: {POWER_TEXT[pw]}
+      <section
+        key={bannerKey}
+        className={`turn-banner turn-banner-active power-bar-${pw}`}
+        role="status"
+        aria-live="polite"
+      >
+        <div className="turn-banner-header">
+          <span className="turn-pill turn-pill-live">
+            <span className="turn-pill-dot" aria-hidden="true" />
+            YOUR TURN · POWER ACTIVE
+          </span>
+        </div>
+        <div className="turn-banner-main">
+          <Zap size={22} className="turn-banner-lucide" aria-hidden="true" />
+          <h2 className="turn-banner-heading">{POWER_TEXT[pw]}</h2>
         </div>
 
         {pw === 'own' && (
-          <div className="say" style={{ fontSize: '14px' }}>
-            → <strong style={{ color: '#a78bfa' }}>Purple-highlighted</strong> cards are yours — click one to secretly peek at it for 5 seconds.
-          </div>
+          <p className="turn-banner-sub">
+            Click one of your <strong style={{ color: '#c4b5fd' }}>purple-highlighted</strong> cards to secretly peek for 5 seconds.
+          </p>
         )}
 
         {pw === 'other' && (
-          <div className="say" style={{ fontSize: '14px' }}>
-            → <strong style={{ color: '#fb923c' }}>Orange-highlighted</strong> cards belong to opponents — click one to secretly peek (CABO caller cards can also be looked at).
-          </div>
+          <p className="turn-banner-sub">
+            Click an <strong style={{ color: '#fdba74' }}>orange-highlighted</strong> opponent card to secretly peek (CABO caller cards can be peeked).
+          </p>
         )}
 
         {pw === 'jack' && (
-          <div>
-            <div className="say" style={{ fontSize: '14px', marginBottom: '8px' }}>
-              → <strong style={{ color: '#38bdf8' }}>Your card</strong> ({selectedCards.own ? <span style={{ color: '#ef4444', fontWeight: 800 }}>✓ Floating Red</span> : 'Click 1'}) &amp;{' '}
-              <strong style={{ color: '#f472b6' }}>Opponent card</strong> ({selectedCards.other ? <span style={{ color: '#ef4444', fontWeight: 800 }}>✓ Floating Red</span> : 'Click 1'}).
-              <span style={{ display: 'block', fontSize: '12px', opacity: 0.85, marginTop: '2px' }}>
-                💡 Click another card anytime to change selection before swapping.
-              </span>
-            </div>
+          <>
+            <p className="turn-banner-sub">
+              Your card ({selectedCards.own ? <strong className="turn-selected-tag">Selected</strong> : 'pick 1'}) &amp;{' '}
+              Opponent card ({selectedCards.other ? <strong className="turn-selected-tag">Selected</strong> : 'pick 1'}). Click another card anytime to change.
+            </p>
             {selectedCards.own && selectedCards.other && (
-              <button
-                className="btn-primary"
-                onClick={() => onAct('power', { own: selectedCards.own, other: selectedCards.other })}
-              >
-                🔀 Swap Cards (Blind)
-              </button>
+              <div className="turn-banner-actions">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => onAct('power', { own: selectedCards.own, other: selectedCards.other })}
+                >
+                  <Shuffle size={17} aria-hidden="true" />
+                  <span>Swap Cards (Blind)</span>
+                </button>
+              </div>
             )}
-          </div>
+          </>
         )}
 
         {pw === 'queen' && (
-          <div>
+          <>
             {st === 0 ? (
-              <div className="say" style={{ fontSize: '14px' }}>
-                → <strong style={{ color: '#fb923c' }}>Orange-highlighted</strong> opponent cards — click one to peek at it (then decide whether to swap).
-              </div>
+              <p className="turn-banner-sub">
+                Click an <strong style={{ color: '#fdba74' }}>orange-highlighted</strong> opponent card to peek, then decide whether to swap.
+              </p>
             ) : isTargetCabo ? (
-              <div>
-                <div className="say" style={{ fontSize: '14px', marginBottom: '8px' }}>
-                  👀 You peeked at {targetOwnerName}'s card. Because they called CABO, their cards are locked from swapping!
+              <>
+                <p className="turn-banner-sub">
+                  You peeked at {targetOwnerName}&apos;s card. Because they called CABO, their cards are locked from swapping.
+                </p>
+                <div className="turn-banner-actions">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => onAct('power', { swapOwn: null })}
+                  >
+                    Done
+                  </button>
                 </div>
-                <button className="btn-primary" onClick={() => onAct('power', { swapOwn: null })}>
-                  Done
-                </button>
-              </div>
+              </>
             ) : (
-              <div>
-                <div className="say" style={{ fontSize: '14px', marginBottom: '8px' }}>
-                  👀 You peeked at the card. <strong style={{ color: '#34d399' }}>Green-highlighted</strong> cards are yours — click one to swap it, or keep your hand.
+              <>
+                <p className="turn-banner-sub">
+                  Click one of your <strong style={{ color: '#6ee7b7' }}>green-highlighted</strong> cards to swap with it, or keep your hand.
+                </p>
+                <div className="turn-banner-actions">
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => onAct('power', { swapOwn: null })}
+                  >
+                    Keep Hand (Don&apos;t Swap)
+                  </button>
                 </div>
-                <button className="btn-ghost" onClick={() => onAct('power', { swapOwn: null })}>
-                  Keep Hand (Don't Swap)
-                </button>
-              </div>
+              </>
             )}
-          </div>
+          </>
         )}
 
         {pw === 'king' && (
-          <div>
+          <>
             {st === 0 ? (
-              <div>
-                <div className="say" style={{ fontSize: '14px', marginBottom: '8px' }}>
-                  → <strong style={{ color: '#a78bfa' }}>Your card</strong> ({selectedCards.own ? <span style={{ color: '#ef4444', fontWeight: 800 }}>✓ Floating Red</span> : 'Click 1'}) &amp;{' '}
-                  <strong style={{ color: '#fb923c' }}>Opponent card</strong> ({selectedCards.other ? <span style={{ color: '#ef4444', fontWeight: 800 }}>✓ Floating Red</span> : 'Click 1'}).
-                  <span style={{ display: 'block', fontSize: '12px', opacity: 0.85, marginTop: '2px' }}>
-                    💡 Click another card anytime to change selection before peeking.
-                  </span>
-                </div>
+              <>
+                <p className="turn-banner-sub">
+                  Your card ({selectedCards.own ? <strong className="turn-selected-tag">Selected</strong> : 'pick 1'}) &amp;{' '}
+                  Opponent card ({selectedCards.other ? <strong className="turn-selected-tag">Selected</strong> : 'pick 1'}). Click another card to change.
+                </p>
                 {selectedCards.own && selectedCards.other && (
-                  <button
-                    className="btn-primary"
-                    onClick={() => onAct('power', { own: selectedCards.own, other: selectedCards.other })}
-                  >
-                    🔍 Peek at Both Cards
-                  </button>
+                  <div className="turn-banner-actions">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => onAct('power', { own: selectedCards.own, other: selectedCards.other })}
+                    >
+                      <Eye size={17} aria-hidden="true" />
+                      <span>Peek at Both Cards</span>
+                    </button>
+                  </div>
                 )}
-              </div>
+              </>
             ) : isKingOtherCabo ? (
-              <div>
-                <div className="say" style={{ fontSize: '14px', marginBottom: '8px' }}>
-                  👀 You peeked at both cards. Because {kingOtherOwnerName} called CABO, their cards are locked from swapping!
+              <>
+                <p className="turn-banner-sub">
+                  You peeked at both cards. {kingOtherOwnerName} called CABO, so their cards are locked from swapping.
+                </p>
+                <div className="turn-banner-actions">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => onAct('power', { swap: false })}
+                  >
+                    Done
+                  </button>
                 </div>
-                <button className="btn-primary" onClick={() => onAct('power', { swap: false })}>
-                  Done
-                </button>
-              </div>
+              </>
             ) : (
-              <div>
-                <div className="say" style={{ fontSize: '14px', marginBottom: '8px' }}>
-                  👀 Both cards are revealed on the table (only visible to you). Swap them?
-                </div>
-                <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-                  <button className="btn-primary" onClick={() => onAct('power', { swap: true })}>
-                    Swap Cards
+              <>
+                <p className="turn-banner-sub">
+                  Both cards are revealed on the table only to you. Would you like to swap them?
+                </p>
+                <div className="turn-banner-actions">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => onAct('power', { swap: true })}
+                  >
+                    <Shuffle size={17} aria-hidden="true" />
+                    <span>Swap Cards</span>
                   </button>
-                  <button className="btn-ghost" onClick={() => onAct('power', { swap: false })}>
-                    Keep Cards (Don't Swap)
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => onAct('power', { swap: false })}
+                  >
+                    Keep Cards (Don&apos;t Swap)
                   </button>
                 </div>
-              </div>
+              </>
             )}
-          </div>
+          </>
         )}
 
-        <div style={{ marginTop: '10px' }}>
-          <button className="btn-ghost" style={{ fontSize: '12px' }} onClick={() => onAct('power', { skip: true })}>
+        <div className="turn-banner-actions" style={{ marginTop: '10px' }}>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => onAct('power', { skip: true })}
+          >
             Skip Power
           </button>
         </div>
-      </div>
+      </section>
     );
   }
 
   // 8. My Turn: End Turn / Call CABO Phase
   if (turn.phase === 'end') {
     return (
-      <div className="glass-panel bar" style={{ padding: '16px', margin: '10px 0', textAlign: 'center' }}>
-        <div className="say" style={{ fontSize: '15px', marginBottom: '12px' }}>
-          Turn complete. Others can still match the discard. End your turn
-          {caboCallerId ? '.' : ', or call CABO if you believe you have the lowest score!'}
-        </div>
-        <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <button className="btn-primary" onClick={() => onAct('endTurn')}>
-            End Turn <ArrowRight size={16} />
-          </button>
-          {!caboCallerId && (
+      <>
+        <section
+          key={bannerKey}
+          className="turn-banner turn-banner-active"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="turn-banner-header">
+            <span className="turn-pill turn-pill-live">
+              <span className="turn-pill-dot" aria-hidden="true" />
+              YOUR TURN · WRAP UP
+            </span>
+          </div>
+          <div className="turn-banner-main">
+            <DrawCardGoldIcon />
+            <h2 className="turn-banner-heading">
+              {caboCallerId
+                ? 'Turn complete — end your turn'
+                : 'End your turn or call CABO'}
+            </h2>
+          </div>
+          <p className="turn-banner-sub">
+            Other players can still match the discard pile until the next draw.
+          </p>
+          <div className="turn-banner-actions">
             <button
-              className="btn-cabo"
-              onClick={() => {
-                if (window.confirm('Call CABO? Your cards lock from changes and all other players get one final turn!')) {
-                  onAct('callCabo');
-                }
-              }}
+              type="button"
+              className="btn-primary"
+              onClick={() => onAct('endTurn')}
             >
-              📣 Call CABO!
+              <span>End Turn</span>
+              <ArrowRight size={17} aria-hidden="true" />
             </button>
-          )}
-        </div>
-      </div>
+            {!caboCallerId && (
+              <button
+                type="button"
+                className="btn-cabo"
+                onClick={() => setShowCaboConfirm(true)}
+              >
+                <Flag size={17} aria-hidden="true" />
+                <span>Call CABO</span>
+              </button>
+            )}
+          </div>
+        </section>
+
+        {showCaboConfirm && !caboCallerId && (
+          <div
+            className="modal-overlay"
+            role="presentation"
+            onClick={() => setShowCaboConfirm(false)}
+          >
+            <div
+              className="cabo-confirm-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cabo-confirm-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="cabo-confirm-close"
+                onClick={() => setShowCaboConfirm(false)}
+                aria-label="Close dialog"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+
+              <div className="cabo-confirm-emblem" aria-hidden="true">
+                <Flag size={26} />
+              </div>
+
+              <span className="cabo-confirm-pill">
+                <span className="turn-pill-dot" aria-hidden="true" />
+                FINAL ROUND DECLARATION
+              </span>
+
+              <h3 id="cabo-confirm-title" className="cabo-confirm-title">
+                Call CABO now?
+              </h3>
+
+              <p className="cabo-confirm-lead">
+                Only call CABO if you believe your hand holds the lowest total score.
+              </p>
+
+              <ul className="cabo-confirm-rules">
+                <li>
+                  <span className="cabo-rule-icon" aria-hidden="true">
+                    <Lock size={16} />
+                  </span>
+                  <span>
+                    <strong>Your cards lock:</strong> opponents cannot swap, replace, or discard your cards.
+                  </span>
+                </li>
+                <li>
+                  <span className="cabo-rule-icon" aria-hidden="true">
+                    <Clock size={16} />
+                  </span>
+                  <span>
+                    <strong>One final turn:</strong> every other player gets one last turn before final reveal.
+                  </span>
+                </li>
+              </ul>
+
+              <div className="cabo-confirm-actions">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => setShowCaboConfirm(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-cabo cabo-confirm-cta"
+                  onClick={() => {
+                    setShowCaboConfirm(false);
+                    onAct('callCabo');
+                  }}
+                >
+                  <Flag size={17} aria-hidden="true" />
+                  <span>Yes, Call CABO</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </>
     );
   }
 
   // 9. My Turn: CABO Final Window
   if (turn.phase === 'final') {
     return (
-      <div className="glass-panel bar" style={{ padding: '16px', margin: '10px 0', textAlign: 'center' }}>
-        <div className="say" style={{ fontSize: '16px', color: '#fde047', fontWeight: 900, marginBottom: '6px' }}>
-          ⭐ CABO Final Opportunity Window
+      <section
+        key={bannerKey}
+        className="turn-banner turn-banner-active"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="turn-banner-header">
+          <span className="turn-pill turn-pill-live">
+            <span className="turn-pill-dot" aria-hidden="true" />
+            YOUR TURN · FINAL OPPORTUNITY
+          </span>
         </div>
-        <div className="say" style={{ fontSize: '14px', marginBottom: '12px' }}>
-          Click any matching card from your hand to discard it against the top of the discard pile, then click Finish
-          Round!
+        <div className="turn-banner-main">
+          <Flag size={22} className="turn-banner-lucide" aria-hidden="true" />
+          <h2 className="turn-banner-heading">
+            Match any card in your hand or finish the round
+          </h2>
         </div>
-        <button className="btn-primary" style={{ fontSize: '16px', padding: '12px 26px' }} onClick={() => onAct('finish')}>
-          🏁 Finish Round & Reveal Hands
-        </button>
-      </div>
+        <p className="turn-banner-sub">
+          Discard any matching card against the top discard pile before revealing all hands.
+        </p>
+        <div className="turn-banner-actions">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => onAct('finish')}
+          >
+            <span>Finish Round &amp; Reveal Hands</span>
+            <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </section>
     );
   }
 

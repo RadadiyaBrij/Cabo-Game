@@ -37,7 +37,7 @@ export default function Lobby({
       <div style={{ maxWidth: '580px', margin: '0 auto', paddingTop: '20px' }}>
         {/* Top Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: '26px', fontWeight: 900, letterSpacing: '0.02em', color: '#faf5e8', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>🃏</span> CABO Room
           </h1>
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -112,7 +112,7 @@ export default function Lobby({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontWeight: 700 }}>{p.name}</span>
                   {p.id === roomState.hostId && (
-                    <span style={{ background: '#f59e0b', color: '#0f172a', fontSize: '11px', fontWeight: 800, padding: '1px 6px', borderRadius: '4px' }}>
+                    <span style={{ background: 'linear-gradient(135deg, #f8d477, #e5a93c)', color: '#062119', fontSize: '11px', fontWeight: 800, padding: '1px 7px', borderRadius: '999px' }}>
                       👑 Host
                     </span>
                   )}
@@ -150,12 +150,12 @@ export default function Lobby({
         {/* Start Game */}
         {isHost ? (
           <button
-            className="btn-retro-action"
-            style={{ background: '#f59e0b', color: '#09090b', borderColor: '#f59e0b', marginTop: '10px' }}
+            className="btn-primary"
+            style={{ width: '100%', padding: '13px 18px', fontSize: '15px', justifyContent: 'space-between', marginTop: '10px', letterSpacing: '1.2px' }}
             onClick={onStartGame}
           >
             <span>START GAME NOW</span>
-            <span className="retro-arrow">→</span>
+            <span>→</span>
           </button>
         ) : (
           <p style={{ textAlign: 'center', opacity: 0.8, fontSize: '14px' }}>

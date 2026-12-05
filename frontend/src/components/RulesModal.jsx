@@ -6,8 +6,8 @@ export default function RulesModal({ onClose }) {
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.2)', paddingBottom: '12px', marginBottom: '16px' }}>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: '#fde047' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(248, 212, 119, 0.22)', paddingBottom: '12px', marginBottom: '16px' }}>
+          <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: '22px', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '8px', color: '#faf5e8', letterSpacing: '0.02em' }}>
             <span>📖</span> Complete CABO Game Rules
           </h2>
           <button
@@ -20,7 +20,7 @@ export default function RulesModal({ onClose }) {
 
         {/* Section 1 */}
         <div style={{ marginBottom: '18px' }}>
-          <h3 style={{ color: '#fde047', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h3 style={{ color: '#f8d477', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Trophy size={18} /> 1. Objective of the Game
           </h3>
           <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>
@@ -31,7 +31,7 @@ export default function RulesModal({ onClose }) {
 
         {/* Section 2 */}
         <div style={{ marginBottom: '18px' }}>
-          <h3 style={{ color: '#fde047', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h3 style={{ color: '#f8d477', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Eye size={18} /> 2. Starting the Game
           </h3>
           <ul style={{ margin: '0 0 0 18px', padding: 0, fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>
@@ -43,12 +43,12 @@ export default function RulesModal({ onClose }) {
 
         {/* Section 3 */}
         <div style={{ marginBottom: '18px' }}>
-          <h3 style={{ color: '#fde047', fontSize: '16px', margin: '0 0 6px 0' }}>
+          <h3 style={{ color: '#f8d477', fontSize: '16px', margin: '0 0 6px 0' }}>
             3. Card Values & Scoring
           </h3>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', margin: '6px 0' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.2)', textAlign: 'left', color: '#fde047' }}>
+              <tr style={{ borderBottom: '1px solid rgba(248, 212, 119, 0.22)', textAlign: 'left', color: '#f8d477' }}>
                 <th style={{ padding: '6px' }}>Card</th>
                 <th style={{ padding: '6px' }}>Value</th>
                 <th style={{ padding: '6px' }}>Notes</th>
@@ -94,7 +94,7 @@ export default function RulesModal({ onClose }) {
 
         {/* Section 4 & 5 */}
         <div style={{ marginBottom: '18px' }}>
-          <h3 style={{ color: '#fde047', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h3 style={{ color: '#f8d477', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <RefreshCw size={18} /> 4. Turn Structure & Special Powers
           </h3>
           <p style={{ margin: '0 0 6px 0', fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>
@@ -132,7 +132,7 @@ export default function RulesModal({ onClose }) {
 
         {/* Section 6 */}
         <div style={{ marginBottom: '18px' }}>
-          <h3 style={{ color: '#fde047', fontSize: '16px', margin: '0 0 6px 0' }}>
+          <h3 style={{ color: '#f8d477', fontSize: '16px', margin: '0 0 6px 0' }}>
             5. Discarding Matching Cards (Anytime Rule)
           </h3>
           <ul style={{ margin: '0 0 0 18px', padding: 0, fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>
@@ -145,7 +145,7 @@ export default function RulesModal({ onClose }) {
 
         {/* Section 7 */}
         <div style={{ marginBottom: '18px' }}>
-          <h3 style={{ color: '#fde047', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h3 style={{ color: '#f8d477', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <ShieldAlert size={18} /> 6. Calling CABO & Card Locking
           </h3>
           <ul style={{ margin: '0 0 0 18px', padding: 0, fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>
@@ -159,7 +159,7 @@ export default function RulesModal({ onClose }) {
 
         {/* Section 8 & 9 */}
         <div style={{ marginBottom: '16px' }}>
-          <h3 style={{ color: '#fde047', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h3 style={{ color: '#f8d477', fontSize: '16px', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Award size={18} /> 7. Final Scoring & Tie Rule
           </h3>
           <p style={{ margin: '0 0 6px 0', fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>

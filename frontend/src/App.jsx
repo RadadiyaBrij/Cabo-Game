@@ -90,7 +90,7 @@ export default function App() {
   // Connect socket
   useEffect(() => {
     const s = io(serverUrl, {
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       reconnectionAttempts: 10,
     });
 
@@ -552,8 +552,8 @@ export default function App() {
         }}
       >
         <div>
-          <strong style={{ fontSize: '18px', color: '#fde047' }}>Room {roomState.code}</strong>
-          <span style={{ opacity: 0.8, fontSize: '13px', marginLeft: '6px' }}>· Round {roomState.round}</span>
+          <strong style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', color: '#faf5e8', letterSpacing: '0.03em' }}>Room <span style={{ color: '#f8d477' }}>{roomState.code}</span></strong>
+          <span style={{ opacity: 0.85, fontSize: '13px', marginLeft: '8px', color: 'rgba(250, 245, 232, 0.78)' }}>· Round {roomState.round}</span>
         </div>
 
         {/* Player score chips */}
@@ -622,7 +622,7 @@ export default function App() {
           </div>
           <button
             className="btn-ghost"
-            style={{ background: '#ffffff', color: '#991b1b', fontWeight: 800 }}
+            style={{ background: '#FFF8EE', color: '#0E1620', borderColor: '#FFE29A', fontWeight: 700 }}
             onClick={() => setMatchMode(false)}
           >
             <X size={16} /> Cancel Match (Esc)
@@ -740,8 +740,8 @@ export default function App() {
           onClick={() => setMatchMode((m) => !m)}
           title={matchMode ? 'Cancel match selection (Esc)' : 'Match any card with the discard pile (Hotkey: M)'}
         >
-          {matchMode ? <X size={20} /> : <Zap size={20} />}
-          {matchMode ? '❌ Cancel Match (M)' : '⚡ Match Discard (M)'}
+          {matchMode ? <X size={18} /> : <Zap size={18} />}
+          {matchMode ? 'Cancel Match (M)' : 'Match Discard (M)'}
         </button>
       )}
     </div>

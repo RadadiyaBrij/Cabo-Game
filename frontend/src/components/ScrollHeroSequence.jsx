@@ -122,6 +122,7 @@ export default function ScrollHeroSequence({
   const cursorRef = useRef(null);
   const progressBarRef = useRef(null);
   const scrollHintRef = useRef(null);
+  const centerCopyRef = useRef(null);
 
   const [sceneReady, setSceneReady] = useState(false);
   const [cursorVisible, setCursorVisible] = useState(false);
@@ -154,7 +155,7 @@ export default function ScrollHeroSequence({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setClearColor(0x072219, 1);
 
     const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
@@ -461,10 +462,12 @@ export default function ScrollHeroSequence({
             anticipatePin: 1,
             invalidateOnRefresh: true,
             onLeave: () => {
+              if (disposed) return;
               setCursorVisible(false);
               setCursorOverBtn(false);
             },
             onUpdate: (self) => {
+              if (disposed) return;
               scrollProgress = state.progress;
               if (progressBarRef.current) {
                 progressBarRef.current.style.transform = `scaleX(${self.progress.toFixed(4)})`;
@@ -472,6 +475,13 @@ export default function ScrollHeroSequence({
               if (scrollHintRef.current) {
                 const fade = Math.max(0, 1 - self.progress * 10);
                 scrollHintRef.current.style.opacity = String(fade);
+              }
+              if (centerCopyRef.current) {
+                const textT = smoothstep(0.42, 0.80, state.progress);
+                centerCopyRef.current.style.opacity = textT.toFixed(3);
+                centerCopyRef.current.style.transform = `translate(-50%, calc(-50% + ${(
+                  (1 - textT) * 22
+                ).toFixed(1)}px)) scale(${(0.95 + textT * 0.05).toFixed(3)})`;
               }
             },
           },
@@ -558,7 +568,13 @@ export default function ScrollHeroSequence({
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', syncSize);
       window.removeEventListener('orientationchange', syncSize);
-      if (gsapCtx) gsapCtx.revert();
+      if (gsapCtx) {
+        try {
+          gsapCtx.revert();
+        } catch {
+          // Ignore DOM detach errors if ancestor already unmounted
+        }
+      }
 
       faceGeo.dispose();
       edgeGeo.dispose();
@@ -646,11 +662,12 @@ export default function ScrollHeroSequence({
   }, []);
 
   return (
-    <section
-      ref={pinRef}
-      className={`hero-seq-section ${cursorVisible ? 'has-custom-cursor' : ''}`}
-      aria-label="CABO 3D Card Showcase"
-    >
+    <div className="hero-seq-outer">
+      <section
+        ref={pinRef}
+        className={`hero-seq-section ${cursorVisible ? 'has-custom-cursor' : ''}`}
+        aria-label="CABO 3D Card Showcase"
+      >
       {/* Full-bleed WebGL Three.js Canvas */}
       <div className="hero-seq-canvas-wrap">
         <canvas ref={canvasRef} className="hero-seq-canvas" />
@@ -676,6 +693,19 @@ export default function ScrollHeroSequence({
         }`}
         aria-hidden="true"
       />
+
+      {/* Floating Center Typography revealed smoothly in open card arch */}
+      <div ref={centerCopyRef} className="hero-center-copy">
+        <h2 className="hero-center-title">
+          LET THE
+          <br />
+          GAMES BEGIN.
+        </h2>
+        <div className="hero-center-rule" aria-hidden="true" />
+        <p className="hero-center-sub">
+          A little luck. A lot of strategy. Endless fun.
+        </p>
+      </div>
 
       {/* Floating Top Navigation Bar with subtle top-down scrim */}
       <div className="hero-seq-top-scrim">
@@ -734,5 +764,6 @@ export default function ScrollHeroSequence({
         </div>
       </div>
     </section>
+    </div>
   );
 }

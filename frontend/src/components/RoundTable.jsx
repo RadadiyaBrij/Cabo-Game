@@ -106,148 +106,150 @@ export default function RoundTable({
   // Process animation events to highlight cards with smooth animations
   useEffect(() => {
     if (!animEvents || animEvents.length === 0) return;
-    const latest = animEvents[animEvents.length - 1];
-    if (!latest || latest._handled) return;
-    latest._handled = true;
+    const pending = animEvents.filter((ev) => ev && !ev._handled);
+    if (pending.length === 0) return;
 
-    if (latest.type === 'replace' || latest.type === 'discard') {
-      const verb = latest.type === 'replace' ? 'replaced a card' : 'discarded a card';
-      setActionNotice(`${latest.actorName || 'A player'} ${verb}`);
-      setTimeout(() => setActionNotice(''), 4000);
-    }
+    pending.forEach((latest) => {
+      latest._handled = true;
 
-    // 1. Draw action
-    if (latest.type === 'draw') {
-      setDrawPileFlashing(true);
-      setTimeout(() => setDrawPileFlashing(false), 1200);
-      return;
-    }
-
-    // 2. Swap action: highlight BOTH cards with slow, smooth swap animation!
-    if (latest.type === 'swap') {
-      const ownCardId = getCardIdAt(latest.actorId, latest.ownIdx != null ? latest.ownIdx : 0);
-      const otherCardId = getCardIdAt(latest.targetId, latest.otherIdx != null ? latest.otherIdx : 0);
-      const newHl = {};
-      if (ownCardId) newHl[ownCardId] = { type: 'swap', label: '🔀 Swapping' };
-      if (otherCardId) newHl[otherCardId] = { type: 'swap', label: '🔀 Swapping' };
-
-      if (Object.keys(newHl).length > 0) {
-        setActionHighlights((prev) => ({ ...prev, ...newHl }));
-        setTimeout(() => {
-          setActionHighlights((prev) => {
-            const next = { ...prev };
-            if (ownCardId) delete next[ownCardId];
-            if (otherCardId) delete next[otherCardId];
-            return next;
-          });
-        }, 2200);
+      if (latest.type === 'replace' || latest.type === 'discard') {
+        const verb = latest.type === 'replace' ? 'replaced a card' : 'discarded a card';
+        setActionNotice(`${latest.actorName || 'A player'} ${verb}`);
+        setTimeout(() => setActionNotice(''), 4000);
       }
-      return;
-    }
 
-    // 3. Peek actions: highlight the specific peeked card for all players!
-    if (latest.type === 'peek_other' || latest.type === 'peek_own') {
-      const targetOwner = latest.targetId || latest.actorId;
-      const targetCardId = getCardIdAt(targetOwner, latest.cardIdx != null ? latest.cardIdx : 0);
-      if (targetCardId) {
+      // 1. Draw action
+      if (latest.type === 'draw') {
+        setDrawPileFlashing(true);
+        setTimeout(() => setDrawPileFlashing(false), 1200);
+        return;
+      }
+
+      // 2. Swap action: highlight BOTH cards with slow, smooth swap animation!
+      if (latest.type === 'swap') {
+        const ownCardId = latest.ownCardId || getCardIdAt(latest.actorId, latest.ownIdx != null ? latest.ownIdx : 0);
+        const otherCardId = latest.otherCardId || getCardIdAt(latest.targetId, latest.otherIdx != null ? latest.otherIdx : 0);
+        const newHl = {};
+        if (ownCardId) newHl[ownCardId] = { type: 'swap', label: '🔀 Swapping' };
+        if (otherCardId) newHl[otherCardId] = { type: 'swap', label: '🔀 Swapping' };
+
+        if (Object.keys(newHl).length > 0) {
+          setActionHighlights((prev) => ({ ...prev, ...newHl }));
+          setTimeout(() => {
+            setActionHighlights((prev) => {
+              const next = { ...prev };
+              if (ownCardId) delete next[ownCardId];
+              if (otherCardId) delete next[otherCardId];
+              return next;
+            });
+          }, 2200);
+        }
+        return;
+      }
+
+      // 3. Peek actions: highlight the specific peeked card for all players!
+      if (latest.type === 'peek_other' || latest.type === 'peek_own') {
+        const targetOwner = latest.targetId || latest.actorId;
+        const targetCardId = latest.cardId || getCardIdAt(targetOwner, latest.cardIdx != null ? latest.cardIdx : 0);
+        if (targetCardId) {
+          const actorName = latest.actorName || 'Player';
+          setActionHighlights((prev) => ({
+            ...prev,
+            [targetCardId]: { type: 'peek', label: `👁️ ${actorName} Peeking` },
+          }));
+          setTimeout(() => {
+            setActionHighlights((prev) => {
+              const next = { ...prev };
+              delete next[targetCardId];
+              return next;
+            });
+          }, 2500);
+        }
+        return;
+      }
+
+      // 4. King Peek Both
+      if (latest.type === 'peek_both') {
+        const ownCardId = latest.ownCardId || getCardIdAt(latest.actorId, latest.ownIdx != null ? latest.ownIdx : 0);
+        const otherCardId = latest.otherCardId || getCardIdAt(latest.targetId, latest.otherIdx != null ? latest.otherIdx : 0);
         const actorName = latest.actorName || 'Player';
-        setActionHighlights((prev) => ({
-          ...prev,
-          [targetCardId]: { type: 'peek', label: `👁️ ${actorName} Peeking` },
-        }));
-        setTimeout(() => {
-          setActionHighlights((prev) => {
-            const next = { ...prev };
-            delete next[targetCardId];
-            return next;
-          });
-        }, 2500);
-      }
-      return;
-    }
+        const newHl = {};
+        if (ownCardId) newHl[ownCardId] = { type: 'peek', label: `👁️ ${actorName}` };
+        if (otherCardId) newHl[otherCardId] = { type: 'peek', label: `👁️ ${actorName}` };
 
-    // 4. King Peek Both
-    if (latest.type === 'peek_both') {
-      const ownCardId = getCardIdAt(latest.actorId, latest.ownIdx != null ? latest.ownIdx : 0);
-      const otherCardId = getCardIdAt(latest.targetId, latest.otherIdx != null ? latest.otherIdx : 0);
-      const actorName = latest.actorName || 'Player';
-      const newHl = {};
-      if (ownCardId) newHl[ownCardId] = { type: 'peek', label: `👁️ ${actorName}` };
-      if (otherCardId) newHl[otherCardId] = { type: 'peek', label: `👁️ ${actorName}` };
-
-      if (Object.keys(newHl).length > 0) {
-        setActionHighlights((prev) => ({ ...prev, ...newHl }));
-        setTimeout(() => {
-          setActionHighlights((prev) => {
-            const next = { ...prev };
-            if (ownCardId) delete next[ownCardId];
-            if (otherCardId) delete next[otherCardId];
-            return next;
-          });
-        }, 2500);
+        if (Object.keys(newHl).length > 0) {
+          setActionHighlights((prev) => ({ ...prev, ...newHl }));
+          setTimeout(() => {
+            setActionHighlights((prev) => {
+              const next = { ...prev };
+              if (ownCardId) delete next[ownCardId];
+              if (otherCardId) delete next[otherCardId];
+              return next;
+            });
+          }, 2500);
+        }
+        return;
       }
-      return;
-    }
 
-    // 5. Match action
-    if (latest.type === 'match') {
-      const targetCardId = getCardIdAt(latest.targetId || latest.actorId, latest.cardIdx != null ? latest.cardIdx : 0);
-      if (targetCardId) {
-        setActionHighlights((prev) => ({
-          ...prev,
-          [targetCardId]: { type: 'match', label: '🎯 Matched!' },
-        }));
-        setTimeout(() => {
-          setActionHighlights((prev) => {
-            const next = { ...prev };
-            delete next[targetCardId];
-            return next;
-          });
-        }, 1800);
+      // 5. Match action
+      if (latest.type === 'match') {
+        const targetCardId = latest.cardId || getCardIdAt(latest.targetId || latest.actorId, latest.cardIdx != null ? latest.cardIdx : 0);
+        if (targetCardId) {
+          setActionHighlights((prev) => ({
+            ...prev,
+            [targetCardId]: { type: 'match', label: '🎯 Matched!' },
+          }));
+          setTimeout(() => {
+            setActionHighlights((prev) => {
+              const next = { ...prev };
+              delete next[targetCardId];
+              return next;
+            });
+          }, 1800);
+        }
+        return;
       }
-      return;
-    }
 
-    // 6. Fumble action
-    if (latest.type === 'fumble') {
-      const targetCardId = getCardIdAt(latest.targetId || latest.actorId, latest.cardIdx != null ? latest.cardIdx : 0);
-      if (targetCardId) {
-        setActionHighlights((prev) => ({
-          ...prev,
-          [targetCardId]: { type: 'fumble', label: '💥 Fumble!' },
-        }));
-        setTimeout(() => {
-          setActionHighlights((prev) => {
-            const next = { ...prev };
-            delete next[targetCardId];
-            return next;
-          });
-        }, 2000);
+      // 6. Fumble action
+      if (latest.type === 'fumble') {
+        const targetCardId = latest.cardId || getCardIdAt(latest.targetId || latest.actorId, latest.cardIdx != null ? latest.cardIdx : 0);
+        if (targetCardId) {
+          setActionHighlights((prev) => ({
+            ...prev,
+            [targetCardId]: { type: 'fumble', label: '💥 Fumble!' },
+          }));
+          setTimeout(() => {
+            setActionHighlights((prev) => {
+              const next = { ...prev };
+              delete next[targetCardId];
+              return next;
+            });
+          }, 2000);
+        }
+        return;
       }
-      return;
-    }
 
-    // 7. Replace action
-    if (latest.type === 'replace') {
-      const targetCardId = latest.cardId || getCardIdAt(latest.actorId, latest.cardIdx != null ? latest.cardIdx : 0);
-      if (targetCardId) {
-        setActionHighlights((prev) => ({
-          ...prev,
-          [targetCardId]: { type: 'replace', label: '🔄 Replaced' },
-        }));
-        setTimeout(() => {
-          setActionHighlights((prev) => {
-            const next = { ...prev };
-            delete next[targetCardId];
-            return next;
-          });
-        }, 4000);
+      // 7. Replace action
+      if (latest.type === 'replace') {
+        const targetCardId = latest.cardId || getCardIdAt(latest.actorId, latest.cardIdx != null ? latest.cardIdx : 0);
+        if (targetCardId) {
+          setActionHighlights((prev) => ({
+            ...prev,
+            [targetCardId]: { type: 'replace', label: '🔄 Replaced' },
+          }));
+          setTimeout(() => {
+            setActionHighlights((prev) => {
+              const next = { ...prev };
+              delete next[targetCardId];
+              return next;
+            });
+          }, 4000);
+        }
       }
-    }
+    });
   }, [animEvents, players]);
 
   const canDraw = isMyTurn && turn?.phase === 'draw';
-  const isMatchOpen = opp && opp.state === 'open';
   const caboCaller = players.find((p) => p.id === callerId);
 
   return (
@@ -268,26 +270,6 @@ export default function RoundTable({
                   <span className="cabo-caller-name">{caboCaller.name.toUpperCase()}</span>
                   <span className="cabo-banner-desc">CALLED CABO · CARDS LOCKED · FINAL ROUND</span>
                 </div>
-              </div>
-            )}
-
-            {/* Match Window Banner in center */}
-            {isMatchOpen && (
-              <div className="table-center-match-banner">
-                <div className="match-info">
-                  <span className="match-bolt">⚡</span>
-                  <span>
-                    MATCH VALUE: <strong className="match-val">{opp.value}</strong>
-                  </span>
-                </div>
-                {onToggleMatch && (
-                  <button
-                    className={`btn-primary match-table-btn ${matchMode ? 'active' : ''}`}
-                    onClick={onToggleMatch}
-                  >
-                    {matchMode ? '❌ Cancel' : '⚡ Match Discard'}
-                  </button>
-                )}
               </div>
             )}
 

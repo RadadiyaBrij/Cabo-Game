@@ -95,13 +95,39 @@ export default function PlayerSeat({
 
   const now = propNow || Date.now();
 
+  // Opposite seats at the top edge face the center table from across the felt:
+  // mirror rows vertically (inner row faces center piles, outer row faces seat edge)
+  // while keeping left/right (Draw Deck vs Discard Pile) and text upright.
+  const mirrorRows =
+    !isMe &&
+    (seatPosition === 'seat-pos-top' ||
+      seatPosition === 'seat-pos-top-left' ||
+      seatPosition === 'seat-pos-top-right');
+
+  const getGridPos = (slot) => {
+    if (!Number.isInteger(slot)) return undefined;
+    if (slot >= 100) {
+      const row = ((slot - 100) % 2) + 1;
+      return {
+        gridColumn: 3 + Math.floor((slot - 100) / 2),
+        gridRow: mirrorRows ? 3 - row : row,
+      };
+    }
+    const row = Math.floor(slot / 2) + 1;
+    return {
+      gridColumn: (slot % 2) + 1,
+      gridRow: mirrorRows ? 3 - row : row,
+    };
+  };
+
   const getPeekFace = (card, idx) => {
     if (!card) return null;
     if (card.rank) return card;
     const k = knownCards[card.id];
     if (!k) return null;
-    // During initial memorization window, local player's bottom two cards (idx 2 & 3) are always visible
-    if (isMe && initialPeekSecondsLeft > 0 && (idx === 2 || idx === 3)) return k;
+    const slotNum = Number.isInteger(card.slot) ? card.slot : idx;
+    // During initial memorization window, local player's bottom two cards (slot 2 & 3) are always visible
+    if (isMe && initialPeekSecondsLeft > 0 && (slotNum === 2 || slotNum === 3)) return k;
     // During King's peek stage (stage 1), reveal both selected cards right where they sit ONLY to the active player
     if (
       isMyTurn &&
@@ -136,7 +162,8 @@ export default function PlayerSeat({
 
   const renderCard = (c, idx, slot = null) => {
     // Check if this card is one of the 2 bottom cards during initial memorization
-    const isMemorizeCard = isMe && initialPeekSecondsLeft > 0 && (idx === 2 || idx === 3);
+    const effectiveSlot = Number.isInteger(slot) ? slot : idx;
+    const isMemorizeCard = isMe && initialPeekSecondsLeft > 0 && (effectiveSlot === 2 || effectiveSlot === 3);
     const hl = actionHighlights[c.id] || (isMemorizeCard ? { type: 'memorize', label: '🧠 MEMORIZE' } : null);
 
     return (
@@ -146,11 +173,7 @@ export default function PlayerSeat({
           if (registerCardRef && el) registerCardRef(player.id, idx, c.id, el);
         }}
         className={`seat-card-slot ${hl ? `slot-${hl.type}` : ''}`}
-        style={Number.isInteger(slot)
-          ? slot >= 100
-            ? { gridColumn: 3 + Math.floor((slot - 100) / 2), gridRow: ((slot - 100) % 2) + 1 }
-            : { gridColumn: (slot % 2) + 1, gridRow: Math.floor(slot / 2) + 1 }
-          : undefined}
+        style={getGridPos(slot)}
       >
         <Card
           card={c}
@@ -211,7 +234,7 @@ export default function PlayerSeat({
             key={`empty-slot-${slot}`}
             className={`seat-card-empty-slot ${isMe ? 'big' : ''}`}
             aria-hidden="true"
-            style={{ gridColumn: (slot % 2) + 1, gridRow: Math.floor(slot / 2) + 1 }}
+            style={getGridPos(slot)}
           />
         ))}
         {positionedCards.map(({ card, idx, slot }) => renderCard(card, idx, slot))}

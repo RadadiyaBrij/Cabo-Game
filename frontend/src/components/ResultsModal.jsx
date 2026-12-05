@@ -38,7 +38,7 @@ export default function ResultsModal({
             marginBottom: '16px',
           }}
         >
-          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: '24px', fontWeight: 900, color: '#faf5e8', display: 'flex', alignItems: 'center', gap: '8px' }}>
             🏁 Round Finished!
           </h2>
           <button
@@ -107,7 +107,7 @@ export default function ResultsModal({
                               key={i}
                               style={{
                                 background: '#fff',
-                                color: isRed ? '#dc2626' : '#0f172a',
+                                color: isRed ? '#dc2626' : '#062119',
                                 padding: '2px 6px',
                                 borderRadius: '4px',
                                 fontWeight: 800,
