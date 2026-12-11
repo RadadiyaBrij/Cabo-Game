@@ -13,7 +13,20 @@ const fs = require('fs');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+const allowedOrigins = new Set([
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map((origin) => origin.trim().replace(/\/$/, '')).filter(Boolean),
+  process.env.FRONTEND_URL && process.env.FRONTEND_URL.trim().replace(/\/$/, ''),
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+].filter(Boolean));
+const isAllowedOrigin = (origin) => !origin || allowedOrigins.has(origin.replace(/\/$/, ''));
+const io = new Server(server, {
+  cors: {
+    origin: (origin, callback) => callback(isAllowedOrigin(origin) ? null : new Error('Origin not allowed'), true),
+  },
+  allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin)),
+  maxHttpBufferSize: 16 * 1024,
+});
 
 const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
 const localDist = path.join(__dirname, 'dist');
@@ -35,6 +48,32 @@ const MAX_PLAYERS = 8;
 const DISCONNECT_SKIP_DELAY_MS = 4000;
 const rooms = new Map();
 const disconnectTimers = new Map();
+const rateWindows = new Map();
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
+function isRateLimited(key, maxEvents, windowMs) {
+  const now = Date.now();
+  const recent = (rateWindows.get(key) || []).filter((timestamp) => now - timestamp < windowMs);
+  if (recent.length >= maxEvents) {
+    rateWindows.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  rateWindows.set(key, recent);
+  return false;
+}
+
+function clientAddress(socket) {
+  // Use the transport peer address rather than a client supplied forwarding header.
+  return socket.handshake.address || 'unknown';
+}
 
 /* ---------------------------- cards & helpers ---------------------------- */
 const SUITS = ['S', 'H', 'D', 'C'];
@@ -78,7 +117,7 @@ function makeCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let c;
   do {
-    c = Array.from({ length: 4 }, () => A[crypto.randomInt(A.length)]).join('');
+    c = Array.from({ length: 6 }, () => A[crypto.randomInt(A.length)]).join('');
   } while (rooms.has(c));
   return c;
 }
@@ -150,7 +189,7 @@ function newRoom(hostPlayer) {
 }
 function makePlayer(socket, name, room) {
   const taken = room ? room.players.map((p) => p.name) : [];
-  let nm = (String(name || 'Player').trim().slice(0, 16)) || 'Player';
+  let nm = (String(name || 'Player').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16)) || 'Player';
   let base = nm, n = 2;
   while (taken.includes(nm)) nm = `${base} ${n++}`;
   return { id: rid(4), token: rid(16), name: nm, socketId: socket.id, connected: true, cards: [], total: 0, wins: 0 };
@@ -707,6 +746,7 @@ io.on('connection', (socket) => {
   };
 
   socket.on('create', (d, cb = () => {}) => {
+    if (isRateLimited(`${clientAddress(socket)}:create`, 4, 60_000)) return cb({ error: 'Too many rooms created. Please wait a minute.' });
     const p = makePlayer(socket, d && d.name, null);
     const room = newRoom(p);
     bind(socket, room, p);
@@ -717,6 +757,8 @@ io.on('connection', (socket) => {
 
   socket.on('join', (d, cb = () => {}) => {
     const code = String((d && d.code) || '').toUpperCase().trim();
+    if (isRateLimited(`${clientAddress(socket)}:join`, 12, 60_000)) return cb({ error: 'Too many join attempts. Please wait a minute.' });
+    if (!/^[A-HJ-NP-Z]{6}$/.test(code)) return cb({ error: 'Room code must be 6 letters.' });
     const room = rooms.get(code);
     if (!room) return cb({ error: 'Room not found' });
     if (room.phase !== 'lobby') return cb({ error: 'That game has already started' });
@@ -730,6 +772,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('resume', (d, cb = () => {}) => {
+    if (isRateLimited(`${clientAddress(socket)}:resume`, 12, 60_000)) return cb({ error: 'Too many resume attempts. Please wait a minute.' });
     const room = rooms.get(String((d && d.code) || '').toUpperCase());
     const p = room && room.players.find((x) => x.token === (d && d.token));
     if (!p) return cb({ error: 'Session expired' });
@@ -767,6 +810,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('act', (msg, cb = () => {}) => {
+    if (isRateLimited(`${clientAddress(socket)}:act`, 80, 10_000)) return cb({ error: 'Too many actions. Please wait a moment.' });
     const { room, p } = getCtx();
     if (!room || !p) return cb({ error: 'Not in a room' });
     try {
@@ -827,6 +871,11 @@ const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms)
     if (room.players.every((p) => !p.connected) && now - room.lastActive > 30 * 60 * 1000) rooms.delete(code);
+  for (const [key, timestamps] of rateWindows) {
+    const recent = timestamps.filter((timestamp) => now - timestamp < 60_000);
+    if (recent.length) rateWindows.set(key, recent);
+    else rateWindows.delete(key);
+  }
 }, 10 * 60 * 1000);
 if (cleanupInterval.unref) cleanupInterval.unref();
 

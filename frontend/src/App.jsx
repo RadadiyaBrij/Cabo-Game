@@ -292,7 +292,7 @@ export default function App() {
     const name = playerName.trim();
     if (!name) return showToast('Please enter your name first');
     const code = roomCodeInput.trim().toUpperCase();
-    if (!code) return showToast('Please enter a 4-letter room code');
+    if (!code) return showToast('Please enter a 6-letter room code');
     localStorage.setItem('cabo_name', name);
     socket.emit('join', { name, code }, (res) => {
       if (res?.error) return showToast(res.error);
