@@ -3,7 +3,8 @@ const assert = require('assert');
 const {
   rooms, newRoom, makePlayer, startRound, advance, endRound,
   handleAct, handleMatch, handlePower, cardValue, powerOf, total,
-  makeDeck, drawFromDeck, swapCards, findCard, stateFor, penalty
+  makeDeck, drawFromDeck, swapCards, findCard, stateFor, penalty,
+  leaveMatch, skipDisconnectedTurn
 } = require('./server.js');
 
 console.log('--- RUNNING CABO GAME ENGINE TESTS ---');
@@ -213,6 +214,38 @@ assert.strictEqual(room.phase, 'over', 'Round is now over');
 assert.ok(room.result, 'Round results generated');
 assert.ok(room.result.winners.length >= 1, 'Winners declared');
 console.log('✓ Round ended, results and winners computed correctly');
+
+// 9. Test Disconnect Turn Skipping (keeps player in game) & Mid-Match Leave Removal
+const d1 = makePlayer(fakeSocket('ds1'), 'Alice');
+const d2 = makePlayer(fakeSocket('ds2'), 'Bob');
+const d3 = makePlayer(fakeSocket('ds3'), 'Charlie');
+const dRoom = newRoom(d1);
+dRoom.players.push(d2, d3);
+startRound(dRoom);
+assert.strictEqual(dRoom.turn.playerId, d1.id);
+
+// Simulate d2 closing browser window (disconnect without leave)
+d2.connected = false;
+d2.socketId = null;
+advance(dRoom);
+assert.strictEqual(dRoom.turn.playerId, d3.id, 'Disconnected player turn skipped');
+assert.strictEqual(dRoom.players.length, 3, 'Disconnected player remains in room');
+console.log('✓ Disconnected player kept in game and turn skipped');
+
+// Simulate d3 closing browser during their own turn
+d3.connected = false;
+d3.socketId = null;
+const skipped = skipDisconnectedTurn(dRoom, d3);
+assert.strictEqual(skipped, true, 'Active disconnected turn skipped');
+assert.strictEqual(dRoom.turn.playerId, d1.id, 'Turn advanced past disconnected active player');
+console.log('✓ Active turn skipped when browser closed mid-turn');
+
+// Simulate d2 explicitly clicking Leave mid-match -> removed from table & game
+const deleted = leaveMatch(dRoom, d2);
+assert.strictEqual(deleted, false);
+assert.strictEqual(dRoom.players.some((x) => x.id === d2.id), false, 'Leaving player removed from table');
+assert.strictEqual(dRoom.players.length, 2);
+console.log('✓ Mid-match Leave removes player from table and game');
 
 console.log('\nALL ENGINE TESTS PASSED SUCCESSFULLY! 🎯');
 

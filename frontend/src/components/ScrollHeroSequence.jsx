@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Volume2, VolumeX, BookOpen, ChevronDown } from 'lucide-react';
 import caboLogoImg from '../assets/cabo-logo.svg';
+import { getCardSvg, getCardBackSvg } from '../utils/cardAssets';
 import {
   clamp01,
   smoothstep,
@@ -16,36 +17,21 @@ import {
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Load all vector SVG card faces + BACK.svg from src/Cards
-const cardSvgModules = import.meta.glob('../Cards/*.svg', {
-  eager: true,
-  import: 'default',
-});
+const HERO_CARD_SPECS = [
+  ['A', 'S'],
+  ['K', 'H'],
+  ['Q', 'D'],
+  ['J', 'C'],
+  ['A', 'H'],
+  ['K', 'S'],
+  ['10', 'D'],
+  ['9', 'C'],
+  ['8', 'H'],
+  ['7', 'S'],
+];
 
-const BACK_SVG_URL = cardSvgModules['../Cards/BACK.svg'] || '';
-const FACE_SVG_URLS = Object.keys(cardSvgModules)
-  .filter((k) => !k.endsWith('/BACK.svg'))
-  .sort((a, b) => {
-    const order = [
-      'SPADE-1.svg',
-      'HEART-13-KING.svg',
-      'DIAMOND-12-QUEEN.svg',
-      'CLUB-11-JACK.svg',
-      'HEART-1.svg',
-      'SPADE-13-KING.svg',
-      'DIAMOND-10.svg',
-      'CLUB-9.svg',
-      'HEART-8.svg',
-      'SPADE-7.svg',
-    ];
-    const ia = order.findIndex((p) => a.endsWith('/' + p));
-    const ib = order.findIndex((p) => b.endsWith('/' + p));
-    if (ia !== -1 && ib !== -1) return ia - ib;
-    if (ia !== -1) return -1;
-    if (ib !== -1) return 1;
-    return a.localeCompare(b);
-  })
-  .map((k) => cardSvgModules[k]);
+const BACK_SVG_URL = getCardBackSvg();
+const FACE_SVG_URLS = HERO_CARD_SPECS.map(([rank, suit]) => getCardSvg(rank, suit));
 
 // Exact poker card ratio (63mm x 88mm), scaled down cleanly for generous negative space
 const CARD_W = 0.96;
@@ -220,7 +206,7 @@ export default function ScrollHeroSequence({
       metalness: 0.02,
     });
     const backMat = new THREE.MeshStandardMaterial({
-      color: 0xffeef4,
+      color: 0xffffff,
       roughness: 0.44,
       metalness: 0.04,
     });
