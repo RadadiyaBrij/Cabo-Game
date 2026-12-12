@@ -91,6 +91,21 @@ export default function ActionBar({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showCaboConfirm]);
 
+  useEffect(() => {
+    if (!isMyTurn || turn?.phase !== 'end') return;
+    const onKeyDown = (event) => {
+      const target = event.target;
+      const isTyping = target?.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target?.tagName || '');
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || isTyping || document.querySelector('.modal-overlay')) return;
+      if (event.key.toLowerCase() === 'e') {
+        event.preventDefault();
+        onAct('endTurn');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMyTurn, turn?.phase, onAct]);
+
   const getPlayerName = (id) => players.find((p) => p.id === id)?.name || '?';
 
   // Build stable transition key so turn/phase changes trigger the 200ms fade + slide-up
@@ -176,6 +191,7 @@ export default function ActionBar({
   // 3. Not My Turn
   if (!isMyTurn) {
     const activePlayerName = getPlayerName(turn.playerId);
+    const activePlayerOffline = players.find((player) => player.id === turn.playerId)?.connected === false;
     const isFinalPhase = turn.phase === 'final';
     return (
       <section
@@ -195,7 +211,9 @@ export default function ActionBar({
         <div className="turn-banner-main">
           <WaitingTurnIcon />
           <h2 className="turn-banner-heading">
-            Waiting for {activePlayerName} to play
+            {activePlayerOffline
+              ? `${activePlayerName} is offline — skipping their turn...`
+              : `Waiting for ${activePlayerName} to play`}
           </h2>
         </div>
       </section>
@@ -338,7 +356,7 @@ export default function ActionBar({
         <div className="turn-banner-actions">
           <button
             type="button"
-            className="btn-primary"
+            className="btn-primary turn-action-primary"
             onClick={() => onAct('usePower')}
           >
             <Zap size={17} aria-hidden="true" />
@@ -346,7 +364,7 @@ export default function ActionBar({
           </button>
           <button
             type="button"
-            className="btn-ghost"
+            className="btn-ghost turn-action-secondary"
             onClick={() => onAct('skipPower')}
           >
             <span>Skip Power</span>
@@ -544,7 +562,7 @@ export default function ActionBar({
         <div className="turn-banner-actions" style={{ marginTop: '10px' }}>
           <button
             type="button"
-            className="btn-ghost"
+            className="btn-ghost turn-action-secondary"
             onClick={() => onAct('power', { skip: true })}
           >
             Skip Power
@@ -584,10 +602,11 @@ export default function ActionBar({
           <div className="turn-banner-actions">
             <button
               type="button"
-              className="btn-primary"
+              className="btn-primary turn-action-primary"
               onClick={() => onAct('endTurn')}
             >
               <span>End Turn</span>
+              <kbd className="turn-action-shortcut">E</kbd>
               <ArrowRight size={17} aria-hidden="true" />
             </button>
             {!caboCallerId && (

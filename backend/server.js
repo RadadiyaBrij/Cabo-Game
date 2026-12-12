@@ -45,7 +45,7 @@ if (fs.existsSync(frontendDist)) {
 
 const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 8;
-const DISCONNECT_SKIP_DELAY_MS = 4000;
+const DISCONNECT_SKIP_DELAY_MS = 1000;
 const rooms = new Map();
 const disconnectTimers = new Map();
 const rateWindows = new Map();
@@ -473,7 +473,7 @@ function handleMatch(room, p, m) {
   const cardIdx = f.idx;
   f.owner.cards.splice(f.idx, 1);
   room.discard.push(f.card);
-  animBroadcast(room, { type: 'match', actorId: p.id, actorName: p.name, targetId, cardIdx, cardId: f.card.id });
+  animBroadcast(room, { type: 'match', actorId: p.id, actorName: p.name, targetId, cardIdx, cardId: f.card.id, cardLabel: cname(f.card) });
   if (inFinal && isCaller) {
     room.opp = { state: 'open', value: f.card.value };
     log(room, `🎯 ${p.name} (CABO) matched and discarded ${cname(f.card)} (value: ${f.card.value}) in the final window!`);

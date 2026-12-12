@@ -41,7 +41,18 @@ export default function RoundTable({
   // Active highlights on specific cards: { [cardId]: { type, label } }
   const [actionHighlights, setActionHighlights] = useState({});
   const [drawPileFlashing, setDrawPileFlashing] = useState(false);
-  const [actionNotice, setActionNotice] = useState('');
+  const [actionNotice, setActionNotice] = useState(null);
+  const actionNoticeTimerRef = useRef(null);
+
+  const showActionNotice = (notice) => {
+    if (actionNoticeTimerRef.current) clearTimeout(actionNoticeTimerRef.current);
+    setActionNotice(notice);
+    actionNoticeTimerRef.current = setTimeout(() => setActionNotice(null), 4000);
+  };
+
+  useEffect(() => () => {
+    if (actionNoticeTimerRef.current) clearTimeout(actionNoticeTimerRef.current);
+  }, []);
 
   // Register DOM refs
   const registerSeatRef = (playerId, el) => {
@@ -112,10 +123,20 @@ export default function RoundTable({
     pending.forEach((latest) => {
       latest._handled = true;
 
-      if (latest.type === 'replace' || latest.type === 'discard') {
-        const verb = latest.type === 'replace' ? 'replaced a card' : 'discarded a card';
-        setActionNotice(`${latest.actorName || 'A player'} ${verb}`);
-        setTimeout(() => setActionNotice(''), 4000);
+      if (latest.type === 'replace' || latest.type === 'discard' || latest.type === 'match') {
+        const actorName = latest.actorName || 'A player';
+        if (latest.type === 'replace') {
+          showActionNotice({ type: 'replace', title: `${actorName} replaced a card`, detail: 'The new card is in the selected slot.' });
+        } else if (latest.type === 'discard') {
+          showActionNotice({ type: 'discard', title: `${actorName} discarded a card`, detail: 'A matching card can be played now.' });
+        } else {
+          showActionNotice({
+            type: 'match',
+            title: `${actorName} matched and discarded ${latest.cardLabel || 'a card'}`,
+            detail: 'Successful match',
+            cardId: latest.cardId,
+          });
+        }
       }
 
       // 1. Draw action
@@ -193,20 +214,7 @@ export default function RoundTable({
 
       // 5. Match action
       if (latest.type === 'match') {
-        const targetCardId = latest.cardId || getCardIdAt(latest.targetId || latest.actorId, latest.cardIdx != null ? latest.cardIdx : 0);
-        if (targetCardId) {
-          setActionHighlights((prev) => ({
-            ...prev,
-            [targetCardId]: { type: 'match', label: '🎯 Matched!' },
-          }));
-          setTimeout(() => {
-            setActionHighlights((prev) => {
-              const next = { ...prev };
-              delete next[targetCardId];
-              return next;
-            });
-          }, 1800);
-        }
+        // The matched card has left its hand; the discard pile is highlighted instead.
         return;
       }
 
@@ -261,7 +269,17 @@ export default function RoundTable({
 
           {/* Center Table Area (Piles & Notifications) */}
           <div className="table-center-hub">
-            {actionNotice && <div className="table-action-notice">{actionNotice}</div>}
+            {actionNotice && (
+              <div className={`table-action-notice notice-${actionNotice.type}`} role="status" aria-live="polite">
+                <span className="table-action-notice-icon" aria-hidden="true">
+                  {actionNotice.type === 'match' ? '⚡' : actionNotice.type === 'replace' ? '🔄' : '🂠'}
+                </span>
+                <span className="table-action-notice-copy">
+                  <strong>{actionNotice.title}</strong>
+                  <small>{actionNotice.detail}</small>
+                </span>
+              </div>
+            )}
             {/* CABO Notification Banner in center */}
             {caboCaller && (
               <div className="table-center-cabo-banner">
@@ -294,7 +312,9 @@ export default function RoundTable({
               {/* Discard Pile */}
               <div ref={discardPileRef} className="table-pile discard">
                 <div className="pile-card-stack">
-                  {discardTop ? <Card card={discardTop} isBig /> : <Card isEmpty isBig />}
+                  {discardTop ? (
+                    <Card card={discardTop} isBig actionHighlight={actionNotice?.cardId === discardTop.id ? 'match' : null} />
+                  ) : <Card isEmpty isBig />}
                 </div>
                 <div className="pile-label">Discard Pile</div>
               </div>
