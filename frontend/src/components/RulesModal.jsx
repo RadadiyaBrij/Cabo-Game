@@ -153,7 +153,7 @@ export default function RulesModal({ onClose }) {
             <li><strong>🔒 Card Locking:</strong> The CABO caller's cards are protected from changes. Opponents cannot swap, replace, or discard any of the caller's cards.</li>
             <li><strong>Peeking permitted:</strong> Other players CAN still look at the CABO caller's cards with 9/10, Queen, or King powers. Swapping with them is prohibited.</li>
             <li><strong>Final turns:</strong> Every other player gets exactly one final turn.</li>
-            <li><strong>⭐ CABO caller's final opportunity:</strong> Turn returns to the CABO caller. The caller does not draw, but gets one final opportunity to discard own matching cards before the final reveal!</li>
+            <li>When the last opponent ends their turn, all hands are revealed and scored automatically.</li>
           </ul>
         </div>
 

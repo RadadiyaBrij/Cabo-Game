@@ -187,28 +187,17 @@ const kSwapErr = handlePower(room, otherPlayer, room.turn, { swap: true });
 assert.ok(kSwapErr && kSwapErr.includes('locked'), 'King cannot swap with CABO player');
 console.log("✓ King can look at CABO player's card, but cannot swap it");
 
-// 8. Test Final Turns & CABO Caller's Final Opportunity
-// Complete remaining players' turns until it reaches CABO caller
-let turnsLeft = room.players.length;
-while (room.turn.playerId !== room.caller && turnsLeft-- > 0) {
+// Each opponent ends one final turn; the last endTurn reveals every hand.
+for (let i = 0; i < room.players.length - 1; i++) {
+  const player = room.players.find(p => p.id === room.turn.playerId);
+  assert.notStrictEqual(player.id, room.caller);
   room.turn.phase = 'end';
-  advance(room);
+  assert.strictEqual(handleAct(room, player, { type: 'endTurn' }), null);
 }
-assert.strictEqual(room.turn.playerId, room.caller, 'Turn returned to CABO caller');
-assert.strictEqual(room.turn.phase, 'final', 'CABO caller is in final phase');
-console.log("✓ Final round returned to CABO caller in 'final' phase");
-
-// CABO caller gets final opportunity to discard own matching cards
-const caboCaller = nextPlayer;
-const topDiscard = room.discard[room.discard.length - 1];
-caboCaller.cards.push({ id: 'final_cabo_match', rank: topDiscard.rank, suit: 'H', value: topDiscard.value });
-
-const caboMatchErr = handleMatch(room, caboCaller, { cardId: 'final_cabo_match' });
-assert.strictEqual(caboMatchErr, null, 'CABO caller successfully matched in final window');
-console.log('✓ CABO caller matched in final opportunity window');
-
-// Finish round
-handleAct(room, caboCaller, { type: 'finish' });
+assert.strictEqual(room.turn, null);
+for (const viewer of room.players) {
+  assert.ok(stateFor(room, viewer).players.every(p => p.cards.every(c => c.rank && c.suit)));
+}
 assert.strictEqual(room.phase, 'over', 'Round is now over');
 assert.ok(room.result, 'Round results generated');
 assert.ok(room.result.winners.length >= 1, 'Winners declared');

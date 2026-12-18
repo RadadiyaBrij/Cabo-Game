@@ -98,14 +98,17 @@ export default function App() {
       const requestedRoom = (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase();
       let sess = null;
       try {
-        sess = JSON.parse(localStorage.getItem('cabo_sess') || 'null');
-      } catch {
+        const legacy = localStorage.getItem('cabo_sess');
+        if (legacy && !sessionStorage.getItem('cabo_sess')) sessionStorage.setItem('cabo_sess', legacy);
         localStorage.removeItem('cabo_sess');
+        sess = JSON.parse(sessionStorage.getItem('cabo_sess') || 'null');
+      } catch {
+        sessionStorage.removeItem('cabo_sess');
       }
 
       // Invite links take precedence over a saved session for a different room.
       if (requestedRoom && sess?.code?.toUpperCase() !== requestedRoom) {
-        localStorage.removeItem('cabo_sess');
+        sessionStorage.removeItem('cabo_sess');
         roomStateRef.current = null;
         setRoomState(null);
         setRoomCodeInput(requestedRoom);
@@ -117,14 +120,15 @@ export default function App() {
               showToast(res.error);
               return;
             }
-            localStorage.setItem('cabo_sess', JSON.stringify({ code: requestedRoom, token: res.token }));
+            sessionStorage.setItem('cabo_sess', JSON.stringify({ code: requestedRoom, token: res.token }));
           });
         }
       } else if (sess) {
         s.emit('resume', sess, (res) => {
           if (res?.error) {
-            localStorage.removeItem('cabo_sess');
+            sessionStorage.removeItem('cabo_sess');
             setRoomState(null);
+            showToast(res.error);
           }
         });
       } else if (requestedRoom) {
@@ -284,7 +288,7 @@ export default function App() {
     localStorage.setItem('cabo_name', name);
     socket.emit('create', { name }, (res) => {
       if (res?.error) return showToast(res.error);
-      localStorage.setItem('cabo_sess', JSON.stringify({ code: res.code, token: res.token }));
+      sessionStorage.setItem('cabo_sess', JSON.stringify({ code: res.code, token: res.token }));
     });
   };
 
@@ -294,10 +298,20 @@ export default function App() {
     const code = roomCodeInput.trim().toUpperCase();
     if (!code) return showToast('Please enter a 4-letter room code');
     localStorage.setItem('cabo_name', name);
-    socket.emit('join', { name, code }, (res) => {
-      if (res?.error) return showToast(res.error);
-      localStorage.setItem('cabo_sess', JSON.stringify({ code, token: res.token }));
-    });
+    const join = () => {
+      socket.emit('join', { name, code }, (res) => {
+        if (res?.error) return showToast(res.error);
+        sessionStorage.setItem('cabo_sess', JSON.stringify({ code, token: res.token }));
+      });
+    };
+    const saved = JSON.parse(sessionStorage.getItem('cabo_left') || 'null');
+    if (saved?.code === code && saved.serverUrl === serverUrl) {
+      socket.emit('resume', saved, (res) => {
+        sessionStorage.removeItem('cabo_left');
+        if (res?.error) return join();
+        sessionStorage.setItem('cabo_sess', JSON.stringify(saved));
+      });
+    } else join();
   };
 
   const handleStartGame = () => {
@@ -314,8 +328,10 @@ export default function App() {
 
   const handleLeaveRoom = () => {
     if (!window.confirm('Leave this room?')) return;
+    const session = JSON.parse(sessionStorage.getItem('cabo_sess') || 'null');
+    if (session) sessionStorage.setItem('cabo_left', JSON.stringify({ ...session, serverUrl }));
     socket.emit('leave');
-    localStorage.removeItem('cabo_sess');
+    sessionStorage.removeItem('cabo_sess');
     setRoomState(null);
   };
 

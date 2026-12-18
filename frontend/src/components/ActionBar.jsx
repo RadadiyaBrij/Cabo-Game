@@ -176,7 +176,6 @@ export default function ActionBar({
   // 3. Not My Turn
   if (!isMyTurn) {
     const activePlayerName = getPlayerName(turn.playerId);
-    const isFinalPhase = turn.phase === 'final';
     return (
       <section
         key={bannerKey}
@@ -187,9 +186,7 @@ export default function ActionBar({
         <div className="turn-banner-header">
           <span className="turn-pill turn-pill-wait">
             <span className="turn-pill-dot" aria-hidden="true" />
-            {isFinalPhase
-              ? `FINAL WINDOW · ${activePlayerName.toUpperCase()}`
-              : `WAITING · ${activePlayerName.toUpperCase()}'S TURN`}
+            {`WAITING · ${activePlayerName.toUpperCase()}'S TURN`}
           </span>
         </div>
         <div className="turn-banner-main">
@@ -685,44 +682,6 @@ export default function ActionBar({
           </div>
         )}
       </>
-    );
-  }
-
-  // 9. My Turn: CABO Final Window
-  if (turn.phase === 'final') {
-    return (
-      <section
-        key={bannerKey}
-        className="turn-banner turn-banner-active"
-        role="status"
-        aria-live="polite"
-      >
-        <div className="turn-banner-header">
-          <span className="turn-pill turn-pill-live">
-            <span className="turn-pill-dot" aria-hidden="true" />
-            YOUR TURN · FINAL OPPORTUNITY
-          </span>
-        </div>
-        <div className="turn-banner-main">
-          <Flag size={22} className="turn-banner-lucide" aria-hidden="true" />
-          <h2 className="turn-banner-heading">
-            Match any card in your hand or finish the round
-          </h2>
-        </div>
-        <p className="turn-banner-sub">
-          Discard any matching card against the top discard pile before revealing all hands.
-        </p>
-        <div className="turn-banner-actions">
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => onAct('finish')}
-          >
-            <span>Finish Round &amp; Reveal Hands</span>
-            <ArrowRight size={17} aria-hidden="true" />
-          </button>
-        </div>
-      </section>
     );
   }
 
