@@ -50,6 +50,15 @@ export default function Card({
   const isFaceUp = Boolean(face && face.rank);
   const isRed = isFaceUp && isRedCard(face.suit);
   const isBlackKing = isFaceUp && face.rank === 'K' && !isRed;
+  const facePointBadge = !isFaceUp
+    ? null
+    : face.rank === 'J'
+      ? '11'
+      : face.rank === 'Q'
+        ? '12'
+        : isBlackKing
+          ? '13'
+          : null;
   const isActivelyPeeked = Boolean(!card?.rank && peekFace);
 
   const pt = powerTarget && !isLocked ? POWER_TARGET_STYLES[powerTarget] : null;
@@ -110,8 +119,8 @@ export default function Card({
 
       {card?.penalty && !isFaceUp && <span className="penalty-card-mark">P</span>}
 
-      {/* Special Cabo Point Badges for Kings */}
-      {isBlackKing && <span className="special-badge-cabo-blackking">13</span>}
+      {/* Point Badges for J (11), Q (12), and Black King (13); Red King (-1) remains unmarked */}
+      {facePointBadge && <span className="special-badge-cabo-blackking">{facePointBadge}</span>}
 
       {/* CABO Caller Locked Overlay */}
       {isLocked && <span className="card-lock-badge">🔒</span>}

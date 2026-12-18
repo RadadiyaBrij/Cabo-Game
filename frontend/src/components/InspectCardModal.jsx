@@ -10,7 +10,8 @@ function getCardPointsBadge(card) {
     return isRed ? { text: '-1 PTS', className: 'red' } : { text: '13 PTS', className: 'black' };
   }
   if (card.rank === 'A') return { text: '1 PT', className: 'neutral' };
-  if (card.rank === 'J' || card.rank === 'Q') return { text: '10 PTS', className: 'neutral' };
+  if (card.rank === 'J') return { text: '11 PTS', className: 'neutral' };
+  if (card.rank === 'Q') return { text: '12 PTS', className: 'neutral' };
   const val = parseInt(card.rank, 10);
   if (!isNaN(val)) return { text: `${val} PTS`, className: 'neutral' };
   return null;

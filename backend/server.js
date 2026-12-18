@@ -13,7 +13,20 @@ const fs = require('fs');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+const allowedOrigins = new Set([
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map((origin) => origin.trim().replace(/\/$/, '')).filter(Boolean),
+  process.env.FRONTEND_URL && process.env.FRONTEND_URL.trim().replace(/\/$/, ''),
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+].filter(Boolean));
+const isAllowedOrigin = (origin) => !origin || allowedOrigins.has(origin.replace(/\/$/, ''));
+const io = new Server(server, {
+  cors: {
+    origin: (origin, callback) => callback(isAllowedOrigin(origin) ? null : new Error('Origin not allowed'), true),
+  },
+  allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin)),
+  maxHttpBufferSize: 16 * 1024,
+});
 
 const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
 const localDist = path.join(__dirname, 'dist');
@@ -33,6 +46,33 @@ if (fs.existsSync(frontendDist)) {
 const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 8;
 const rooms = new Map();
+const disconnectTimers = new Map();
+const rateWindows = new Map();
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
+function isRateLimited(key, maxEvents, windowMs) {
+  const now = Date.now();
+  const recent = (rateWindows.get(key) || []).filter((timestamp) => now - timestamp < windowMs);
+  if (recent.length >= maxEvents) {
+    rateWindows.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  rateWindows.set(key, recent);
+  return false;
+}
+
+function clientAddress(socket) {
+  // Use the transport peer address rather than a client supplied forwarding header.
+  return socket.handshake.address || 'unknown';
+}
 
 /* ---------------------------- cards & helpers ---------------------------- */
 const SUITS = ['S', 'H', 'D', 'C'];
@@ -75,7 +115,7 @@ function makeCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let c;
   do {
-    c = Array.from({ length: 4 }, () => A[crypto.randomInt(A.length)]).join('');
+    c = Array.from({ length: 6 }, () => A[crypto.randomInt(A.length)]).join('');
   } while (rooms.has(c));
   return c;
 }
@@ -147,7 +187,7 @@ function newRoom(hostPlayer) {
 }
 function makePlayer(socket, name, room) {
   const taken = room ? room.players.map((p) => p.name) : [];
-  let nm = (String(name || 'Player').trim().slice(0, 16)) || 'Player';
+  let nm = (String(name || 'Player').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16)) || 'Player';
   let base = nm, n = 2;
   while (taken.includes(nm)) nm = `${base} ${n++}`;
   return { id: rid(4), token: rid(16), name: nm, socketId: socket.id, connected: true, cards: [], total: 0, wins: 0 };
@@ -221,15 +261,122 @@ function waitForRejoin(room, player) {
   player.disconnectTimer.unref();
 }
 
+function clearDisconnectTimer(playerId) {
+  const timer = disconnectTimers.get(playerId);
+  if (timer) {
+    clearTimeout(timer);
+    disconnectTimers.delete(playerId);
+  }
+}
+
+function returnPlayerCardsToDeck(room, p) {
+  if (p.cards && p.cards.length > 0) {
+    for (const c of p.cards) {
+      room.deck.push({ id: rid(12), rank: c.rank, suit: c.suit, value: c.value });
+    }
+    p.cards = [];
+  }
+  if (room.turn && room.turn.playerId === p.id && room.turn.drawn) {
+    const d = room.turn.drawn;
+    room.deck.push({ id: rid(12), rank: d.rank, suit: d.suit, value: d.value });
+    room.turn.drawn = null;
+  }
+  if (room.deck.length > 1) shuffle(room.deck);
+}
+
 function advance(room) {
   const ps = room.players;
-  const i = ps.findIndex((x) => x.id === room.turn.playerId);
-  const next = ps[(i + 1) % ps.length];
-  if (room.caller && next.id === room.caller) {
-    endRound(room);
-    return;
+  if (ps.length === 0) return;
+  const i = ps.findIndex((x) => x.id === room.turn?.playerId);
+  const startIdx = i >= 0 ? i : 0;
+
+  for (let step = 1; step <= ps.length; step++) {
+    const candidate = ps[(startIdx + step) % ps.length];
+    if (room.caller && candidate.id === room.caller) {
+      endRound(room);
+      return;
+    }
+
+    if (candidate.connected) {
+      room.turn = { playerId: candidate.id, phase: 'draw', drawn: null, power: null, stage: 0 };
+      return;
+    }
+
+    log(room, `${candidate.name} is offline — skipping their turn.`);
   }
-  room.turn = { playerId: next.id, phase: 'draw', drawn: null, power: null, stage: 0 };
+}
+
+function skipDisconnectedTurn(room, p) {
+  if (!room || !p || p.connected || room.phase !== 'playing') return false;
+  let changed = false;
+
+  if (room.pendingGive && room.pendingGive.from === p.id) {
+    room.pendingGive = null;
+    log(room, `${p.name} disconnected before giving compensation — skipped.`);
+    changed = true;
+  }
+
+  if (room.turn && room.turn.playerId === p.id) {
+    if (room.turn.drawn) {
+      const d = room.turn.drawn;
+      room.deck.push({ id: rid(12), rank: d.rank, suit: d.suit, value: d.value });
+      if (room.deck.length > 1) shuffle(room.deck);
+      room.turn.drawn = null;
+    }
+    if (room.turn.phase === 'final') {
+      log(room, `${p.name} (CABO) disconnected during final window — ending round.`);
+      endRound(room);
+    } else {
+      log(room, `${p.name} disconnected — skipping their turn.`);
+      advance(room);
+    }
+    changed = true;
+  }
+
+  return changed;
+}
+
+function leaveMatch(room, p) {
+  clearDisconnectTimer(p.id);
+
+  if (room.phase === 'lobby') {
+    room.players = room.players.filter((x) => x.id !== p.id);
+    log(room, `${p.name} left.`);
+  } else {
+    const wasTurn = room.phase === 'playing' && room.turn && room.turn.playerId === p.id;
+    const wasCaller = room.caller === p.id;
+
+    if (room.pendingGive && (room.pendingGive.from === p.id || room.pendingGive.to === p.id)) {
+      room.pendingGive = null;
+    }
+    returnPlayerCardsToDeck(room, p);
+    if (wasCaller) {
+      room.caller = null;
+    }
+
+    if (room.phase === 'playing' && wasTurn && room.players.length - 1 >= 2) {
+      advance(room);
+    }
+
+    room.players = room.players.filter((x) => x.id !== p.id);
+    if (room.turn && room.turn.playerId === p.id) {
+      room.turn = null;
+    }
+    log(room, `${p.name} left the match and was removed from the table.`);
+
+    if (room.phase === 'playing' && room.players.length > 0 && room.players.length < 2) {
+      log(room, 'Fewer than 2 players remain — round ended.');
+      endRound(room);
+    }
+  }
+
+  ensureHost(room);
+  if (room.players.length === 0 || room.players.every((x) => !x.connected)) {
+    for (const rem of room.players) clearDisconnectTimer(rem.id);
+    rooms.delete(room.code);
+    return true;
+  }
+  return false;
 }
 
 function endRound(room) {
@@ -335,7 +482,7 @@ function handleMatch(room, p, m) {
   const cardIdx = f.idx;
   f.owner.cards.splice(f.idx, 1);
   room.discard.push(f.card);
-  animBroadcast(room, { type: 'match', actorId: p.id, actorName: p.name, targetId, cardIdx, cardId: f.card.id });
+  animBroadcast(room, { type: 'match', actorId: p.id, actorName: p.name, targetId, cardIdx, cardId: f.card.id, cardLabel: cname(f.card) });
   room.opp.state = 'claimed';
   if (f.owner.id === p.id) {
     log(room, `🎯 ${p.name} successfully matched their own ${cname(f.card)} (value: ${f.card.value})!`);
@@ -600,6 +747,7 @@ io.on('connection', (socket) => {
 
   socket.on('create', (d, cb = () => {}) => {
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
+    if (isRateLimited(`${clientAddress(socket)}:create`, 4, 60_000)) return cb({ error: 'Too many rooms created. Please wait a minute.' });
     const p = makePlayer(socket, d && d.name, null);
     const room = newRoom(p);
     bind(socket, room, p);
@@ -611,6 +759,8 @@ io.on('connection', (socket) => {
   socket.on('join', (d, cb = () => {}) => {
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
     const code = String((d && d.code) || '').toUpperCase().trim();
+    if (isRateLimited(`${clientAddress(socket)}:join`, 12, 60_000)) return cb({ error: 'Too many join attempts. Please wait a minute.' });
+    if (!/^[A-HJ-NP-Z]{6}$/.test(code)) return cb({ error: 'Room code must be 6 letters.' });
     const room = rooms.get(code);
     if (!room) return cb({ error: 'Room not found' });
     if (room.phase !== 'lobby') return cb({ error: 'That game has already started' });
@@ -624,12 +774,14 @@ io.on('connection', (socket) => {
   });
 
   socket.on('resume', (d, cb = () => {}) => {
+    if (isRateLimited(`${clientAddress(socket)}:resume`, 12, 60_000)) return cb({ error: 'Too many resume attempts. Please wait a minute.' });
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
     const room = rooms.get(String((d && d.code) || '').toUpperCase());
     const p = room && room.players.find((x) => x.token === (d && d.token));
     if (!p) return cb({ error: 'Session expired' });
     if (p.connected && io.sockets.sockets.has(p.socketId)) return cb({ error: 'This seat is already open in another tab' });
     clearTimeout(p.disconnectTimer);
+    clearDisconnectTimer(p.id);
     p.socketId = socket.id;
     p.connected = true;
     bind(socket, room, p);
@@ -664,6 +816,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('act', (msg, cb = () => {}) => {
+    if (isRateLimited(`${clientAddress(socket)}:act`, 80, 10_000)) return cb({ error: 'Too many actions. Please wait a moment.' });
     const { room, p } = getCtx();
     if (!room || !p) return cb({ error: 'Not in a room' });
     try {
@@ -681,20 +834,8 @@ io.on('connection', (socket) => {
     if (!room || !p) return;
     socket.leave(room.code);
     socket.data = {};
-    if (room.phase === 'lobby') {
-      room.players = room.players.filter((x) => x.id !== p.id);
-      log(room, `${p.name} left.`);
-    } else {
-      p.connected = false;
-      p.socketId = null;
-    }
-    if (room.phase === 'playing') {
-      waitForRejoin(room, p);
-      return;
-    }
-    ensureHost(room);
-    if (room.players.every((x) => !x.connected)) rooms.delete(room.code);
-    else broadcast(room);
+    const deleted = leaveMatch(room, p);
+    if (!deleted) broadcast(room);
   });
 
   socket.on('disconnect', () => {
@@ -709,13 +850,17 @@ io.on('connection', (socket) => {
     ensureHost(room);
     broadcast(room);
     if (room.phase === 'lobby') {
-      setTimeout(() => {
+      clearDisconnectTimer(p.id);
+      const timer = setTimeout(() => {
+        disconnectTimers.delete(p.id);
         if (!p.connected && room.phase === 'lobby') {
           room.players = room.players.filter((x) => x.id !== p.id);
           if (room.players.length === 0) rooms.delete(room.code);
           else { ensureHost(room); broadcast(room); }
         }
       }, 30000);
+      if (timer.unref) timer.unref();
+      disconnectTimers.set(p.id, timer);
     }
   });
 });
@@ -725,6 +870,11 @@ const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms)
     if (room.players.every((p) => !p.connected) && now - room.lastActive > 30 * 60 * 1000) rooms.delete(code);
+  for (const [key, timestamps] of rateWindows) {
+    const recent = timestamps.filter((timestamp) => now - timestamp < 60_000);
+    if (recent.length) rateWindows.set(key, recent);
+    else rateWindows.delete(key);
+  }
 }, 10 * 60 * 1000);
 if (cleanupInterval.unref) cleanupInterval.unref();
 
@@ -735,5 +885,5 @@ if (require.main === module) {
 module.exports = {
   app, server, io, rooms, newRoom, makePlayer, startRound, advance, endRound,
   handleAct, handleMatch, handlePower, cardValue, powerOf, total, makeDeck,
-  drawFromDeck, swapCards, findCard, stateFor, penalty
+  drawFromDeck, swapCards, findCard, stateFor, penalty, leaveMatch, skipDisconnectedTurn
 };

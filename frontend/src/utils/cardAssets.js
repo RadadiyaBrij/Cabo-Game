@@ -1,18 +1,18 @@
 /**
  * cardAssets.js
- * Imports all 52 playing card SVGs + BACK.svg from src/Cards
+ * Imports all 52 playing card SVGs + card back from src/Cards new
  */
-const cardSvgModules = import.meta.glob('../Cards/*.svg', { eager: true, import: 'default' });
+const cardSvgModules = import.meta.glob('../Cards new/*.svg', { eager: true, import: 'default' });
 
 const SUIT_MAP = {
-  S: 'SPADE',
-  H: 'HEART',
-  D: 'DIAMOND',
-  C: 'CLUB',
+  S: 'spades',
+  H: 'hearts',
+  D: 'diamonds',
+  C: 'clubs',
 };
 
 const RANK_MAP = {
-  A: '1',
+  A: 'ace',
   '2': '2',
   '3': '3',
   '4': '4',
@@ -22,16 +22,21 @@ const RANK_MAP = {
   '8': '8',
   '9': '9',
   '10': '10',
-  J: '11-JACK',
-  Q: '12-QUEEN',
-  K: '13-KING',
+  J: 'jack',
+  Q: 'queen',
+  K: 'king',
 };
 
 /**
  * Returns the SVG asset URL for a card back
  */
 export function getCardBackSvg() {
-  return cardSvgModules['../Cards/BACK.svg'] || '';
+  return (
+    cardSvgModules['../Cards new/card back red (1).svg'] ||
+    cardSvgModules['../Cards new/card back red.svg'] ||
+    Object.entries(cardSvgModules).find(([k]) => k.toLowerCase().includes('back'))?.[1] ||
+    ''
+  );
 }
 
 /**
@@ -45,7 +50,6 @@ export function getCardSvg(rank, suit) {
   const rankName = RANK_MAP[String(rank).toUpperCase()];
   if (!suitName || !rankName) return getCardBackSvg();
 
-  const key = `../Cards/${suitName}-${rankName}.svg`;
+  const key = `../Cards new/${rankName} of ${suitName}.svg`;
   return cardSvgModules[key] || getCardBackSvg();
 }
-

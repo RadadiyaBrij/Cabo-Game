@@ -239,7 +239,7 @@ export default function Lobby({
               <Sparkles size={12} /> PLAY ONLINE
             </span>
             <h2>Enter the Table</h2>
-            <p>Start a private room or join with a 4-letter code.</p>
+            <p>Start a private room or join with a 6-letter code.</p>
           </div>
 
           {/* Name Input */}
@@ -274,7 +274,7 @@ export default function Lobby({
             <input
               type="text"
               value={roomCodeInput}
-              maxLength={4}
+              maxLength={6}
               placeholder="CODE"
               aria-label="Room code"
               onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}

@@ -296,22 +296,12 @@ export default function App() {
     const name = playerName.trim();
     if (!name) return showToast('Please enter your name first');
     const code = roomCodeInput.trim().toUpperCase();
-    if (!code) return showToast('Please enter a 4-letter room code');
+    if (!code) return showToast('Please enter a 6-letter room code');
     localStorage.setItem('cabo_name', name);
-    const join = () => {
-      socket.emit('join', { name, code }, (res) => {
-        if (res?.error) return showToast(res.error);
-        sessionStorage.setItem('cabo_sess', JSON.stringify({ code, token: res.token }));
-      });
-    };
-    const saved = JSON.parse(sessionStorage.getItem('cabo_left') || 'null');
-    if (saved?.code === code && saved.serverUrl === serverUrl) {
-      socket.emit('resume', saved, (res) => {
-        sessionStorage.removeItem('cabo_left');
-        if (res?.error) return join();
-        sessionStorage.setItem('cabo_sess', JSON.stringify(saved));
-      });
-    } else join();
+    socket.emit('join', { name, code }, (res) => {
+      if (res?.error) return showToast(res.error);
+      sessionStorage.setItem('cabo_sess', JSON.stringify({ code, token: res.token }));
+    });
   };
 
   const handleStartGame = () => {
@@ -328,8 +318,6 @@ export default function App() {
 
   const handleLeaveRoom = () => {
     if (!window.confirm('Leave this room?')) return;
-    const session = JSON.parse(sessionStorage.getItem('cabo_sess') || 'null');
-    if (session) sessionStorage.setItem('cabo_left', JSON.stringify({ ...session, serverUrl }));
     socket.emit('leave');
     sessionStorage.removeItem('cabo_sess');
     setRoomState(null);

@@ -125,8 +125,9 @@ Because Vercel serverless functions do not maintain long-lived WebSocket connect
    - **Build Command**: `npm install`
    - **Start Command**: `npm start`
 4. Create the service. Once it deploys, open `https://YOUR-SERVICE.onrender.com/health`; it should show `ok`. Copy the service URL (no `/health`).
-5. In Vercel, open the project’s **Settings > Environment Variables** and set `VITE_BACKEND_URL` to the Render URL, for example `https://your-cabo-backend.onrender.com`.
-6. Redeploy the Vercel project so the frontend build picks up the environment variable.
-7. Open the Vercel site and create a room to confirm the Socket.IO connection works.
+5. In Render **Environment**, set `ALLOWED_ORIGINS` to your exact Vercel site origin, for example `https://your-cabo-game.vercel.app` (no trailing slash). Localhost origins are already allowed for development.
+6. In Vercel, open the project’s **Settings > Environment Variables** and set `VITE_BACKEND_URL` to the Render URL, for example `https://your-cabo-backend.onrender.com`.
+7. Redeploy both services after changing their settings.
+8. Open the Vercel site and create a room to confirm the Socket.IO connection works.
 
 The backend stores rooms in memory, so active rooms are lost if Render restarts or sleeps the service. Players also need the same backend service URL to join the same rooms.
