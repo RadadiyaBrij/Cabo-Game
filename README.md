@@ -58,7 +58,7 @@ cabo-game/
    - Calling CABO locks the caller's cards from changes (cannot be swapped with Jack/Queen/King, replaced, or discarded by opponents).
    - Other players **can still peek** at the CABO caller's cards with 9/10, Queen, or King.
    - Every other player gets exactly **one final turn**.
-   - **⭐ Caller's Final Opportunity Window**: The turn returns to the CABO caller for one final opportunity to discard own matching cards before the final reveal!
+   - When the last opponent ends their turn, all hands are revealed and scored automatically.
 7. **Final Reveal**: All hands revealed; lowest score wins. Ties share the victory.
 
 ---
