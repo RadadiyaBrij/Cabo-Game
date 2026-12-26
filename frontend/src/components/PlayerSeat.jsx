@@ -202,7 +202,7 @@ export default function PlayerSeat({
               onDropCard && onDropCard(fromId, c.id, player.id);
             }
           }}
-          onClick={() => onCardClick(player.id, c.id)}
+          onClick={onCardClick && (() => onCardClick(player.id, c.id))}
         />
       </div>
     );
@@ -221,7 +221,7 @@ export default function PlayerSeat({
           {player.name} {isMe && '(You)'}
         </span>
         <span className="seat-score">
-          {player.total} pts {player.wins > 0 ? `· ${player.wins}🏆` : ''}
+          {player.total} pts
         </span>
         {isCaboCaller && <span className="seat-cabo-tag">🔒 CABO</span>}
         {!player.connected && <span className="seat-offline-tag">Offline</span>}

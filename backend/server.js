@@ -164,14 +164,20 @@ function peek(p, card) {
 }
 
 /* ------------------------------ room lifecycle --------------------------- */
-function newRoom(hostPlayer) {
+const validLimit = value => typeof value === 'string' && /^(0|[1-9]\d{0,2})$/.test(value);
+
+function newRoom(hostPlayer, roundLimit = 0) {
   const code = makeCode();
   const room = {
     code,
     hostId: hostPlayer.id,
     players: [hostPlayer],
+    waiting: [],
     phase: 'lobby', // lobby | playing | over
     round: 0,
+    roundLimit,
+    history: [],
+    deal: 0,
     deck: [],
     discard: [],
     turn: null,
@@ -185,14 +191,20 @@ function newRoom(hostPlayer) {
   rooms.set(code, room);
   return room;
 }
+const members = room => [...room.players, ...room.waiting];
+const cleanName = name => name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16);
 function makePlayer(socket, name, room) {
-  const taken = room ? room.players.map((p) => p.name) : [];
-  let nm = (String(name || 'Player').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16)) || 'Player';
+  const taken = room ? members(room).map((p) => p.name) : [];
+  let nm = cleanName(name);
   let base = nm, n = 2;
   while (taken.includes(nm)) nm = `${base} ${n++}`;
   return { id: rid(12), token: rid(16), name: nm, socketId: socket.id, connected: true, cards: [], total: 0, wins: 0 };
 }
 function bind(socket, room, p) {
+  if (socket.data.preview) {
+    socket.leave(socket.data.preview);
+    delete socket.data.preview;
+  }
   socket.data.code = room.code;
   socket.data.pid = p.id;
   socket.join(room.code);
@@ -205,9 +217,17 @@ function ensureHost(room) {
   }
 }
 
+function seatWaiting(room) {
+  room.players.push(...room.waiting.filter(p => p.connected));
+  room.waiting = room.waiting.filter(p => !p.connected);
+  ensureHost(room);
+}
+
 function startRound(room) {
+  if (room.phase !== 'playing') seatWaiting(room);
   room.players = room.players.filter((p) => p.connected);
   room.round++;
+  room.deal++;
   room.deck = makeDeck();
   room.discard = [];
   room.opp = null;
@@ -234,9 +254,15 @@ function startRound(room) {
 function restartAfterDeparture(room) {
   if (!room.needsRedeal || room.players.some((p) => !p.connected)) return;
   room.needsRedeal = false;
+  room.round--; // The interrupted deal never scored. Replay its round number.
   ensureHost(room);
   if (room.players.length >= 2) return startRound(room);
-  if (!room.players.length) return rooms.delete(room.code);
+  returnToLobby(room);
+}
+
+function returnToLobby(room) {
+  seatWaiting(room);
+  if (!room.players.length) return closeRoom(room);
   room.phase = 'lobby';
   room.turn = room.pendingGive = room.opp = room.caller = room.result = null;
   room.deck = [];
@@ -338,6 +364,10 @@ function skipDisconnectedTurn(room, p) {
 
 function leaveMatch(room, p) {
   clearDisconnectTimer(p.id);
+  if (room.waiting.includes(p)) {
+    room.waiting = room.waiting.filter(x => x !== p);
+    return false;
+  }
 
   if (room.phase === 'lobby') {
     room.players = room.players.filter((x) => x.id !== p.id);
@@ -373,7 +403,13 @@ function leaveMatch(room, p) {
   ensureHost(room);
   if (room.players.length === 0 || room.players.every((x) => !x.connected)) {
     for (const rem of room.players) clearDisconnectTimer(rem.id);
-    rooms.delete(room.code);
+    if (room.waiting.some(x => x.connected)) {
+      room.players = [];
+      if (room.phase === 'playing') room.round--;
+      returnToLobby(room);
+      return true;
+    }
+    closeRoom(room);
     return true;
   }
   return false;
@@ -388,6 +424,7 @@ function endRound(room) {
     id: p.id,
     name: p.name,
     score: total(p),
+    total: p.total + total(p),
     cards: p.cards.map((c) => ({ ...c }))
   }));
   const min = Math.min(...scores.map((s) => s.score));
@@ -396,8 +433,22 @@ function endRound(room) {
     p.total += scores.find((s) => s.id === p.id).score;
     if (winners.includes(p.id)) p.wins++;
   }
-  room.result = { scores, winners, min };
+  room.history.push({
+    round: room.round,
+    scores: scores.map(({ id, name, score }) => ({ id, name, score })),
+    winners,
+  });
+  room.result = { scores, winners, min, history: room.history };
   log(room, `Round over! Winner${winners.length > 1 ? 's' : ''}: ${scores.filter((s) => winners.includes(s.id)).map((s) => s.name).join(', ')} (${min}).`);
+  if (room.roundLimit && room.round >= room.roundLimit) finishMatch(room);
+}
+
+function finishMatch(room) {
+  const { scores } = room.result;
+  const best = Math.min(...scores.map(s => s.total));
+  const leaders = scores.filter(s => s.total === best);
+  room.result.final = { winners: leaders.map(s => s.id), min: best };
+  log(room, `Match finished. Lowest total: ${leaders.map(s => s.name).join(', ')} (${best}).`);
 }
 
 /* ------------------------------ state for clients ------------------------ */
@@ -408,8 +459,12 @@ function stateFor(room, viewer) {
     code: room.code,
     phase: room.phase,
     round: room.round,
+    roundLimit: room.roundLimit,
+    deal: room.deal,
     hostId: room.hostId,
     you: viewer.id,
+    watching: room.waiting.includes(viewer),
+    waiting: room.waiting.filter(p => p.connected).map(({ id, name }) => ({ id, name })),
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -440,9 +495,37 @@ function stateFor(room, viewer) {
     log: room.log.slice(-40),
   };
 }
+// Invite visitors see only the roster and round status, never table events.
+function closeRoom(room) {
+  const channel = 'preview:' + room.code;
+  io.to(channel).emit('roomPreview', { error: 'This room has closed.' });
+  io.in(channel).socketsLeave(channel);
+  return rooms.delete(room.code);
+}
+
+function inviteSummary(room) {
+  return {
+    code: room.code,
+    phase: room.phase,
+    round: room.round,
+    rematch: Boolean(room.result?.final || (room.roundLimit && room.round >= room.roundLimit)),
+    full: members(room).length >= MAX_PLAYERS,
+    players: room.players.map(({ name, connected }) => ({ name, connected })),
+  };
+}
+
 function broadcast(room) {
   room.lastActive = Date.now();
-  for (const p of room.players) if (p.socketId) io.to(p.socketId).emit('state', stateFor(room, p));
+  const channel = 'preview:' + room.code;
+  if (io.sockets.adapter.rooms.has(channel)) {
+    const summary = inviteSummary(room);
+    const key = JSON.stringify(summary);
+    if (room.previewKey !== key) io.to(channel).emit('roomPreview', summary);
+    room.previewKey = key;
+  } else {
+    room.previewKey = null;
+  }
+  for (const p of members(room)) if (p.socketId) io.to(p.socketId).emit('state', stateFor(room, p));
 }
 
 // Broadcast a visible animation event to all players in the room.
@@ -632,6 +715,7 @@ function handlePower(room, p, t, m) {
 }
 
 function handleAct(room, p, m) {
+  if (room.waiting.includes(p)) return 'You can play next round.';
   if (room.phase !== 'playing') return 'The round is not in progress';
   const t = room.turn;
   if (room.players.some((player) => !player.connected)) return 'Waiting for an offline player to rejoin';
@@ -753,8 +837,10 @@ io.on('connection', (socket) => {
     if (fields.length > 8 || fields.some(([key, value]) =>
       key.length > 24 || (value !== null && typeof value !== 'boolean' &&
       (typeof value !== 'string' || value.length > 128)))) return reject();
-    if (['create', 'join'].includes(event) && typeof data.name !== 'string') return reject();
-    if (['join', 'resume'].includes(event) && typeof data.code !== 'string') return reject();
+    if (['create', 'join'].includes(event) && (typeof data.name !== 'string' || !cleanName(data.name))) {
+      return ack?.({ error: 'Please enter your name.' });
+    }
+    if (['preview', 'join', 'resume'].includes(event) && typeof data.code !== 'string') return reject();
     if (event === 'resume' && (typeof data.token !== 'string' || !/^[a-f0-9]{32}$/.test(data.token))) return reject();
     if (event === 'act' && (typeof data.type !== 'string' ||
         ['skip', 'swap'].some(key => key in data && typeof data[key] !== 'boolean'))) return reject();
@@ -762,15 +848,34 @@ io.on('connection', (socket) => {
   });
   const getCtx = () => {
     const room = rooms.get(socket.data.code);
-    const p = room && room.players.find((x) => x.id === socket.data.pid);
+    const p = room && members(room).find((x) => x.id === socket.data.pid);
     return p && p.socketId === socket.id ? { room, p } : {};
   };
 
+  socket.on('preview', ({ code }, cb = () => {}) => {
+    if (getCtx().p) return cb({ error: 'Already seated in a room' });
+    if (isRateLimited(clientAddress(socket) + ':preview', 24, 60000)) {
+      return cb({ error: 'Too many invites opened. Please wait a minute.' });
+    }
+    const room = rooms.get(code.trim().toUpperCase());
+    if (!room) return cb({ error: 'Room not found' });
+    if (socket.data.preview) socket.leave(socket.data.preview);
+    socket.data.preview = 'preview:' + room.code;
+    socket.join(socket.data.preview);
+    const summary = inviteSummary(room);
+    room.previewKey = JSON.stringify(summary);
+    cb(summary);
+  });
+
   socket.on('create', (d, cb = () => {}) => {
+    const limit = d.roundLimit === undefined ? '0' : d.roundLimit;
+    if (!validLimit(limit)) {
+      return cb({ error: 'Choose 1 to 999 rounds or Unlimited.' });
+    }
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
     if (isRateLimited(`${clientAddress(socket)}:create`, 4, 60_000)) return cb({ error: 'Too many rooms created. Please wait a minute.' });
     const p = makePlayer(socket, d && d.name, null);
-    const room = newRoom(p);
+    const room = newRoom(p, Number(limit));
     bind(socket, room, p);
     log(room, `${p.name} created the room.`);
     cb({ ok: true, code: room.code, token: p.token });
@@ -784,12 +889,13 @@ io.on('connection', (socket) => {
     if (!/^[A-HJ-NP-Z]{6}$/.test(code)) return cb({ error: 'Room code must be 6 letters.' });
     const room = rooms.get(code);
     if (!room) return cb({ error: 'Room not found' });
-    if (room.phase !== 'lobby') return cb({ error: 'That game has already started' });
-    if (room.players.length >= MAX_PLAYERS) return cb({ error: `Room is full (max ${MAX_PLAYERS})` });
+    if (members(room).length >= MAX_PLAYERS) return cb({ error: `Room is full (max ${MAX_PLAYERS})` });
     const p = makePlayer(socket, d.name, room);
-    room.players.push(p);
+    const watching = room.phase !== 'lobby';
+    if (watching) room.waiting.push(p);
+    else room.players.push(p);
     bind(socket, room, p);
-    log(room, `${p.name} joined.`);
+    log(room, watching ? `${p.name} is watching.` : `${p.name} joined.`);
     cb({ ok: true, code, token: p.token });
     broadcast(room);
   });
@@ -798,7 +904,7 @@ io.on('connection', (socket) => {
     if (isRateLimited(`${clientAddress(socket)}:resume`, 12, 60_000)) return cb({ error: 'Too many resume attempts. Please wait a minute.' });
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
     const room = rooms.get(String((d && d.code) || '').toUpperCase());
-    const p = room && room.players.find((x) => x.token === (d && d.token));
+    const p = room && members(room).find((x) => x.token === (d && d.token));
     if (!p) return cb({ error: 'Session expired', reason: 'SESSION_EXPIRED' });
     if (p.connected && io.sockets.sockets.has(p.socketId)) return cb({ error: 'This seat is already open in another tab' });
     clearTimeout(p.disconnectTimer);
@@ -806,10 +912,25 @@ io.on('connection', (socket) => {
     p.socketId = socket.id;
     p.connected = true;
     bind(socket, room, p);
+    if (room.phase === 'lobby') seatWaiting(room);
     restartAfterDeparture(room);
     ensureHost(room);
     cb({ ok: true });
     broadcast(room);
+  });
+
+  socket.on('setRoundLimit', ({ roundLimit }, cb = () => {}) => {
+    const { room, p } = getCtx();
+    if (!room || room.hostId !== p.id || room.phase !== 'lobby') return cb({ error: 'Only the host can edit rounds before play.' });
+    if (!validLimit(roundLimit) || (roundLimit !== '0' && Number(roundLimit) <= room.round)) {
+      return cb({ error: `Choose ${room.round + 1} to 999 rounds or Unlimited.` });
+    }
+    if (room.roundLimit !== Number(roundLimit)) {
+      if (isRateLimited(socket.id + ':rounds', 10, 10000)) return cb({ error: 'Please wait before changing rounds again.' });
+      room.roundLimit = Number(roundLimit);
+      broadcast(room);
+    }
+    cb({ ok: true });
   });
 
   socket.on('start', (_d, cb = () => {}) => {
@@ -824,7 +945,39 @@ io.on('connection', (socket) => {
   socket.on('nextRound', (_d, cb = () => {}) => {
     const { room, p } = getCtx();
     if (!room || room.hostId !== p.id || room.phase !== 'over') return cb({ error: 'Not now' });
-    if (room.players.filter((x) => x.connected).length < 2) return cb({ error: 'Need at least 2 players' });
+    if (room.result?.final) return cb({ error: 'This match is finished.' });
+    if (members(room).filter((x) => x.connected).length < 2) return cb({ error: 'Need at least 2 players' });
+    startRound(room);
+    cb({ ok: true });
+  });
+
+  socket.on('endMatch', (_d, cb = () => {}) => {
+    const { room, p } = getCtx();
+    if (!room || room.hostId !== p.id || room.phase !== 'over' || room.roundLimit || room.result?.final) {
+      return cb({ error: 'Only the host can finish an unlimited match between rounds.' });
+    }
+    finishMatch(room);
+    broadcast(room);
+    cb({ ok: true });
+  });
+
+  socket.on('rematch', ({ roundLimit }, cb = () => {}) => {
+    const { room, p } = getCtx();
+    if (!room || room.hostId !== p.id || room.phase !== 'over' || !room.result?.final) {
+      return cb({ error: 'Only the host can start a rematch after the match ends.' });
+    }
+    if (!validLimit(roundLimit)) return cb({ error: 'Choose 1 to 999 rounds or Unlimited.' });
+    if (members(room).filter(x => x.connected).length < 2 || room.players.some(x => !x.connected)) {
+      return cb({ error: 'At least two players are needed and everyone must be online.' });
+    }
+    room.roundLimit = Number(roundLimit);
+    room.round = 0;
+    room.history = [];
+    room.log = [];
+    for (const player of room.players) {
+      player.total = 0;
+      player.wins = 0;
+    }
     startRound(room);
     cb({ ok: true });
   });
@@ -854,10 +1007,22 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     rateWindows.delete(socket.id + ':events');
+    rateWindows.delete(socket.id + ':rounds');
     const { room, p } = getCtx();
     if (!room || !p || p.socketId !== socket.id) return;
     p.connected = false;
     p.socketId = null;
+    if (room.waiting.includes(p)) {
+      broadcast(room);
+      const timer = setTimeout(() => {
+        disconnectTimers.delete(p.id);
+        room.waiting = room.waiting.filter(x => x !== p);
+        if (rooms.get(room.code) === room) broadcast(room);
+      }, 30000);
+      timer.unref();
+      disconnectTimers.set(p.id, timer);
+      return;
+    }
     if (room.phase === 'playing') {
       waitForRejoin(room, p);
       return;
@@ -870,7 +1035,7 @@ io.on('connection', (socket) => {
         disconnectTimers.delete(p.id);
         if (!p.connected && room.phase === 'lobby') {
           room.players = room.players.filter((x) => x.id !== p.id);
-          if (room.players.length === 0) rooms.delete(room.code);
+          if (room.players.length === 0) closeRoom(room);
           else { ensureHost(room); broadcast(room); }
         }
       }, 30000);
@@ -884,7 +1049,7 @@ io.on('connection', (socket) => {
 const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms)
-    if (room.players.every((p) => !p.connected) && now - room.lastActive > 30 * 60 * 1000) rooms.delete(code);
+    if (room.players.every((p) => !p.connected) && now - room.lastActive > 30 * 60 * 1000) closeRoom(room);
   for (const [key, timestamps] of rateWindows) {
     const recent = timestamps.filter((timestamp) => now - timestamp < 60_000);
     if (recent.length) rateWindows.set(key, recent);

@@ -1,7 +1,25 @@
 import React, { useState } from 'react';
-import { Volume2, VolumeX, BookOpen, Users, LogOut, Sparkles } from 'lucide-react';
+import { Volume2, VolumeX, BookOpen, Users, LogOut } from 'lucide-react';
 import HomeCard3D from './HomeCard3D';
 import ScrollHeroSequence from './ScrollHeroSequence';
+
+export function RoundChoice({ value, onChange, min, valid }) {
+  const unlimited = value === '0';
+  return (
+    <div className="round-choice" role="group" aria-label="Rounds per match">
+      <span>Rounds per match</span>
+      <div className="round-switch">
+        <button type="button" aria-pressed={unlimited} onClick={() => onChange('0')}>Unlimited</button>
+        <button type="button" aria-pressed={!unlimited} onClick={() => unlimited && onChange('')}>Custom</button>
+      </div>
+      {!unlimited && (
+        <input type="text" inputMode="numeric" aria-label="Number of rounds" placeholder={min + '–999'}
+          autoFocus maxLength={3} value={value} onChange={e => onChange(e.target.value.replace(/^0+/, ''))} />
+      )}
+      {!valid && <small>Enter a whole number from {min} to 999.</small>}
+    </div>
+  );
+}
 
 export default function Lobby({
   roomState,
@@ -15,9 +33,15 @@ export default function Lobby({
   onCreateRoom,
   onJoinRoom,
   onStartGame,
+  onSaveRounds,
   onLeaveRoom,
 }) {
   const [copied, setCopied] = useState(false);
+  const saved = String(roomState?.roundLimit || 0);
+  const [roundLimit, setRoundLimit] = useState(saved);
+  const min = (roomState?.round || 0) + 1;
+  const valid = roundLimit === '0' || (/^[1-9]\d{0,2}$/.test(roundLimit) && Number(roundLimit) >= min);
+  const choice = <RoundChoice value={roundLimit} onChange={setRoundLimit} min={min} valid={valid} />;
 
   const handleCopyLink = () => {
     if (!roomState?.code) return;
@@ -68,15 +92,14 @@ export default function Lobby({
             ROOM {roomState.code}
           </div>
 
-          {/* 3-stat counter box (Matching photo layout) */}
           <div className="retro-stat-box">
             <div className="retro-stat-item">
               <div className="retro-stat-num">{roomState.players?.length || 0}</div>
               <div className="retro-stat-label">Players</div>
             </div>
             <div className="retro-stat-item">
-              <div className="retro-stat-num">4</div>
-              <div className="retro-stat-label">Cards / Hand</div>
+              <div className="retro-stat-num">{roomState.roundLimit || '∞'}</div>
+              <div className="retro-stat-label">{roomState.roundLimit ? 'Rounds' : 'Unlimited rounds'}</div>
             </div>
             <div className="retro-stat-item">
               <div className="retro-stat-num">10s</div>
@@ -129,12 +152,24 @@ export default function Lobby({
           </div>
         </div>
 
+        {isHost && (
+          <div className="glass-panel lobby-rounds">
+            {choice}
+            {saved !== roundLimit && (
+              <div className="round-save">
+                <button className="btn-ghost" onClick={() => setRoundLimit(saved)}>Cancel</button>
+                <button className="btn-primary" disabled={!valid} onClick={() => onSaveRounds(roundLimit)}>Save rounds</button>
+              </div>
+            )}
+          </div>
+        )}
         {/* Start Game */}
         {isHost ? (
           <button
             className="btn-primary"
             style={{ width: '100%', padding: '13px 18px', fontSize: '15px', justifyContent: 'space-between', marginTop: '10px', letterSpacing: '1.2px' }}
             onClick={onStartGame}
+            disabled={saved !== roundLimit}
           >
             <span>START GAME NOW</span>
             <span>→</span>
@@ -217,9 +252,7 @@ export default function Lobby({
         {/* Right: Create Room & Join Room Card */}
         <section className="home-action-card">
           <div className="home-card-header">
-            <span className="home-pill">
-              <Sparkles size={12} /> PLAY ONLINE
-            </span>
+            <span className="home-pill">PLAY ONLINE</span>
             <h2>Enter the Table</h2>
             <p>Start a private room or join with a 6-letter code.</p>
           </div>
@@ -235,14 +268,14 @@ export default function Lobby({
               placeholder="Enter your name..."
               onChange={(e) => setPlayerName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !roomCodeInput.trim()) onCreateRoom();
+                if (e.key === 'Enter' && !roomCodeInput.trim() && valid) onCreateRoom(roundLimit);
               }}
               className="home-input"
             />
           </div>
 
-          {/* Primary Action: Create Room */}
-          <button className="home-btn-create" onClick={onCreateRoom}>
+          {choice}
+          <button className="home-btn-create" disabled={!valid} onClick={() => onCreateRoom(roundLimit)}>
             <span>CREATE NEW ROOM</span>
             <span className="home-btn-arrow">→</span>
           </button>

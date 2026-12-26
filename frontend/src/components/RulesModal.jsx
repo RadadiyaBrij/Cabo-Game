@@ -26,6 +26,8 @@ export default function RulesModal({ onClose }) {
           <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>
             CABO is a multiplayer card game for 2 or more players. The objective is to <strong>minimize the total value of your cards</strong>.
             The player with the lowest score at the end of the round wins. Negative scores are allowed!
+            {' '}In a fixed-length match, the lowest combined score wins after the last round. Tied players share the win.
+            {' '}In unlimited mode, the host can end the match after any round. The lowest combined score wins. Once the match ends, the host can choose a new round count and start a rematch with the same players. Scores and round history reset.
           </p>
         </div>
 
@@ -168,7 +170,7 @@ export default function RulesModal({ onClose }) {
           <div style={{ background: 'rgba(0,0,0,0.3)', padding: '10px', borderRadius: '8px', fontSize: '12.5px' }}>
             <strong>Example:</strong>
             <br />• Player 1: 2, 4, 7, 10 = Total 23
-            <br />• Player 2: A, 3, K♥ (-1), 5 = Total 8 🏆 (Winner)
+            <br />• Player 2: A, 3, K♥ (-1), 5 = Total 8 (Winner)
             <br />• Player 3: 1, 2, 3, 4 = Total 10
           </div>
         </div>

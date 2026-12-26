@@ -72,7 +72,7 @@ export default function RoundTable({
   const orderedSeats = [];
   if (myPlayer) orderedSeats.push({ player: myPlayer, isMe: true, seatIndex: 0 });
   otherPlayers.forEach((p, idx) => {
-    orderedSeats.push({ player: p, isMe: false, seatIndex: idx + 1 });
+    orderedSeats.push({ player: p, isMe: false, seatIndex: myPlayer ? idx + 1 : idx });
   });
 
   // Calculate table positions for seats based on count
@@ -101,6 +101,8 @@ export default function RoundTable({
       'seat-pos-top',
       'seat-pos-top-right',
       'seat-pos-bottom-right',
+      'seat-pos-mid-left',
+      'seat-pos-mid-right',
     ];
     return positions[seatIndex] || 'seat-pos-top';
   };
