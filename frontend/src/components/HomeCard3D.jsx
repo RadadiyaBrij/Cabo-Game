@@ -103,20 +103,20 @@ export default function HomeCard3D() {
     camera.position.set(0, 0.05, 6.2);
     camera.lookAt(0, 0.02, 0);
 
-    const hemi = new THREE.HemisphereLight(0xfff7e6, 0x0a1c17, 1.05);
+    const hemi = new THREE.HemisphereLight(0xfff7e6, 0x300B19, 1.05);
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.35);
     keyLight.position.set(-2.5, 4.5, 6.0);
     scene.add(keyLight);
 
-    const goldRim = new THREE.DirectionalLight(0xf5c451, 0.65);
+    const goldRim = new THREE.DirectionalLight(0xEDC967, 0.65);
     goldRim.position.set(4.0, 2.0, -3.0);
     scene.add(goldRim);
 
-    const emeraldFill = new THREE.DirectionalLight(0x34d399, 0.42);
-    emeraldFill.position.set(-3.5, -2.5, 2.5);
-    scene.add(emeraldFill);
+    const burgundyFill = new THREE.DirectionalLight(0xEDC967, 0.42);
+    burgundyFill.position.set(-3.5, -2.5, 2.5);
+    scene.add(burgundyFill);
 
     const faceGeo = createNormalizedFaceGeometry(CARD_W, CARD_H, CARD_RADIUS);
     const edgeGeo = createCardEdgeGeometry(CARD_W, CARD_H, CARD_RADIUS, CARD_THICK);

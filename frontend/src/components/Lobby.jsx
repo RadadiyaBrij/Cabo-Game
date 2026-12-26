@@ -16,7 +16,6 @@ export default function Lobby({
   onJoinRoom,
   onStartGame,
   onLeaveRoom,
-  onUpdateSettings,
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -61,9 +60,9 @@ export default function Lobby({
             style={{
               fontSize: '44px',
               letterSpacing: '6px',
-              color: '#fde047',
+              color: '#EDC967',
               margin: '8px 0 12px',
-              textShadow: '0 0 24px rgba(253, 224, 71, 0.4)',
+              textShadow: '0 0 24px rgba(237, 201, 103, 0.4)',
             }}
           >
             ROOM {roomState.code}
@@ -112,7 +111,7 @@ export default function Lobby({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontWeight: 700 }}>{p.name}</span>
                   {p.id === roomState.hostId && (
-                    <span style={{ background: 'linear-gradient(135deg, #f8d477, #e5a93c)', color: '#062119', fontSize: '11px', fontWeight: 800, padding: '1px 7px', borderRadius: '999px' }}>
+                    <span style={{ background: 'linear-gradient(135deg, #EDC967, #D2AC47)', color: '#280A14', fontSize: '11px', fontWeight: 800, padding: '1px 7px', borderRadius: '999px' }}>
                       👑 Host
                     </span>
                   )}
@@ -128,23 +127,6 @@ export default function Lobby({
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Settings Card */}
-        <div className="glass-panel" style={{ padding: '18px', marginBottom: '20px' }}>
-          <h3 style={{ margin: '0 0 10px 0', fontSize: '16px' }}>Game Settings</h3>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: isHost ? 'pointer' : 'default', fontSize: '14px' }}>
-            <input
-              type="checkbox"
-              checked={roomState.settings?.aid}
-              disabled={!isHost}
-              onChange={(e) => onUpdateSettings({ aid: e.target.checked })}
-              style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-            />
-            <span>
-              <strong>Memory Aid:</strong> Keep showing cards you have seen (Untick for hard mode: cards vanish after 6 seconds)
-            </span>
-          </label>
         </div>
 
         {/* Start Game */}

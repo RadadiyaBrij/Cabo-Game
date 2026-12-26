@@ -17,17 +17,23 @@ const DEFAULT_SERVER =
       : window.location.origin
     : 'http://localhost:3000');
 
+function inviteCode() {
+  return (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase();
+}
+
+function clearInvite() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('room');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 export default function App() {
-  const [serverUrl, setServerUrl] = useState(() => localStorage.getItem('cabo_server') || DEFAULT_SERVER);
+  const leaveDialog = useRef(null);
   const [socket, setSocket] = useState(null);
   const [roomState, setRoomState] = useState(null);
   const [playerName, setPlayerName] = useState(() => localStorage.getItem('cabo_name') || '');
-  const [roomCodeInput, setRoomCodeInput] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return (new URLSearchParams(window.location.search).get('room') || '').toUpperCase();
-    }
-    return '';
-  });
+  const [roomCodeInput, setRoomCodeInput] = useState(inviteCode);
+  const [joiningInvite, setJoiningInvite] = useState(() => Boolean(inviteCode()));
 
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('cabo_sound') !== 'false');
   const [knownCards, setKnownCards] = useState({});
@@ -78,9 +84,6 @@ export default function App() {
     showToast(next ? '🔊 Sound enabled' : '🔇 Sound muted');
   };
 
-  useEffect(() => {
-    localStorage.setItem('cabo_server', serverUrl);
-  }, [serverUrl]);
 
   useEffect(() => {
     document.body.classList.toggle('home-body-felt', !roomState);
@@ -89,13 +92,13 @@ export default function App() {
 
   // Connect socket
   useEffect(() => {
-    const s = io(serverUrl, {
+    const s = io(DEFAULT_SERVER, {
       transports: ['polling', 'websocket'],
       reconnectionAttempts: 10,
     });
 
     s.on('connect', () => {
-      const requestedRoom = (new URLSearchParams(window.location.search).get('room') || '').trim().toUpperCase();
+      const requestedRoom = inviteCode();
       let sess = null;
       try {
         const legacy = localStorage.getItem('cabo_sess');
@@ -106,35 +109,50 @@ export default function App() {
         sessionStorage.removeItem('cabo_sess');
       }
 
-      // Invite links take precedence over a saved session for a different room.
-      if (requestedRoom && sess?.code?.toUpperCase() !== requestedRoom) {
-        sessionStorage.removeItem('cabo_sess');
+      const joinInvite = () => {
+        const name = localStorage.getItem('cabo_name')?.trim() || 'Guest';
+        s.emit('join', { name, code: requestedRoom }, (res) => {
+          if (res?.error) {
+            clearInvite();
+            setJoiningInvite(false);
+            showToast(res.error);
+            return;
+          }
+          sessionStorage.setItem('cabo_sess', JSON.stringify({ code: res.code, token: res.token }));
+        });
+      };
+
+      // A different invite always wins over this tab's previous seat.
+      if (requestedRoom && sess?.code !== requestedRoom) {
         roomStateRef.current = null;
         setRoomState(null);
         setRoomCodeInput(requestedRoom);
-
-        const name = (localStorage.getItem('cabo_name') || '').trim();
-        if (name) {
-          s.emit('join', { name, code: requestedRoom }, (res) => {
-            if (res?.error) {
-              showToast(res.error);
-              return;
-            }
-            sessionStorage.setItem('cabo_sess', JSON.stringify({ code: requestedRoom, token: res.token }));
-          });
-        }
+        sessionStorage.removeItem('cabo_sess');
+        joinInvite();
       } else if (sess) {
         s.emit('resume', sess, (res) => {
           if (res?.error) {
-            sessionStorage.removeItem('cabo_sess');
+            if (res.reason === 'SESSION_EXPIRED') {
+              sessionStorage.removeItem('cabo_sess');
+              if (requestedRoom) return joinInvite();
+            }
+            if (requestedRoom) clearInvite();
+            setJoiningInvite(false);
             setRoomState(null);
             showToast(res.error);
           }
         });
-      } else if (requestedRoom) {
-        setRoomCodeInput(requestedRoom);
       }
     });
+
+    s.on('connect_error', () => {
+      if (inviteCode()) showToast('Unable to reach the game server. Reconnecting…');
+    });
+    const onReconnectFailed = () => {
+      setJoiningInvite(false);
+      showToast('Could not connect. Reload to try again.');
+    };
+    s.io.on('reconnect_failed', onReconnectFailed);
 
     s.on('disconnect', () => {
       showToast('⚠️ Disconnected from server — reconnecting...');
@@ -176,6 +194,7 @@ export default function App() {
       }
 
       roomStateRef.current = st;
+      setJoiningInvite(false);
       setRoomState(st);
 
       // If drawn card in decide phase, remember it for the current turn
@@ -230,9 +249,11 @@ export default function App() {
     setSocket(s);
 
     return () => {
+      s.io.off('reconnect_failed', onReconnectFailed);
+      s.removeAllListeners();
       s.disconnect();
     };
-  }, [serverUrl]);
+  }, []);
 
   // Initial memorization timer
   const initialPeekUntil = roomState?.initialPeekUntil || 0;
@@ -262,6 +283,7 @@ export default function App() {
   // Keyboard hotkeys
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if (leaveDialog.current?.open) return;
       if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
       const k = e.key.toLowerCase();
       if (k === 'r') setShowRules((r) => !r);
@@ -317,11 +339,30 @@ export default function App() {
   };
 
   const handleLeaveRoom = () => {
-    if (!window.confirm('Leave this room?')) return;
+    leaveDialog.current?.showModal();
+  };
+
+  const confirmLeave = () => {
+    leaveDialog.current.close();
     socket.emit('leave');
+    clearInvite();
+    setRoomCodeInput('');
+    roomStateRef.current = null;
     sessionStorage.removeItem('cabo_sess');
     setRoomState(null);
   };
+
+  const leavePrompt = (
+    <dialog ref={leaveDialog} className="leave-prompt" aria-labelledby="leave-title">
+      <LogOut size={24} aria-hidden="true" />
+      <h2 id="leave-title">Leave room {roomState?.code}?</h2>
+      <p>Your seat will be released.</p>
+      <div className="turn-banner-actions">
+        <button className="btn-primary" onClick={() => leaveDialog.current.close()}>Stay</button>
+        <button className="btn-danger" onClick={confirmLeave}>Leave room</button>
+      </div>
+    </dialog>
+  );
 
   // Card click handling
   const handleCardClick = (ownerId, cardId) => {
@@ -453,19 +494,22 @@ export default function App() {
     const isHomePage = !roomState;
     return (
       <div className={isHomePage ? 'home-stage' : 'cabo-app'}>
+        {leavePrompt}
         {toastMsg && (
-          <div className="toast-container">
-            <div className="toast-msg">{toastMsg}</div>
+          <div className="toast-container" role="status">
+            <div className="toast-msg"><span aria-hidden="true">&#9830;</span><span>{toastMsg}</span></div>
           </div>
         )}
-        <Lobby
+        {joiningInvite ? (
+          <main className="invite-entry">
+            <div className="glass-panel" role="status">Joining room {roomCodeInput}…</div>
+          </main>
+        ) : <Lobby
           roomState={roomState}
           playerName={playerName}
           setPlayerName={setPlayerName}
           roomCodeInput={roomCodeInput}
           setRoomCodeInput={setRoomCodeInput}
-          serverUrl={serverUrl}
-          setServerUrl={setServerUrl}
           soundEnabled={soundEnabled}
           onToggleSound={toggleSound}
           onOpenRules={() => setShowRules(true)}
@@ -473,8 +517,7 @@ export default function App() {
           onJoinRoom={handleJoinRoom}
           onStartGame={handleStartGame}
           onLeaveRoom={handleLeaveRoom}
-          onUpdateSettings={(settings) => socket?.emit('settings', settings)}
-        />
+        />}
         {showRules && <RulesModal onClose={() => setShowRules(false)} />}
       </div>
     );
@@ -536,9 +579,10 @@ export default function App() {
   return (
     <div className="cabo-app">
       {/* Toast (only for warnings/disconnections/info) */}
+      {leavePrompt}
       {toastMsg && (
-        <div className="toast-container">
-          <div className="toast-msg">{toastMsg}</div>
+        <div className="toast-container" role="status">
+          <div className="toast-msg"><span aria-hidden="true">&#9830;</span><span>{toastMsg}</span></div>
         </div>
       )}
 
@@ -556,7 +600,7 @@ export default function App() {
         }}
       >
         <div>
-          <strong style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', color: '#faf5e8', letterSpacing: '0.03em' }}>Room <span style={{ color: '#f8d477' }}>{roomState.code}</span></strong>
+          <strong style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', color: '#faf5e8', letterSpacing: '0.03em' }}>Room <span style={{ color: '#EDC967' }}>{roomState.code}</span></strong>
           <span style={{ opacity: 0.85, fontSize: '13px', marginLeft: '8px', color: 'rgba(250, 245, 232, 0.78)' }}>· Round {roomState.round}</span>
         </div>
 
@@ -626,7 +670,7 @@ export default function App() {
           </div>
           <button
             className="btn-ghost"
-            style={{ background: '#FFF8EE', color: '#0E1620', borderColor: '#FFE29A', fontWeight: 700 }}
+            style={{ background: '#FFF8EE', color: '#0E1620', borderColor: '#F7EF8A', fontWeight: 700 }}
             onClick={() => setMatchMode(false)}
           >
             <X size={16} /> Cancel Match (Esc)

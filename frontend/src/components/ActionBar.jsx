@@ -18,19 +18,19 @@ function DrawCardGoldIcon() {
         width="13"
         height="18"
         rx="2.5"
-        stroke="#F0A030"
+        stroke="#D2AC47"
         strokeWidth="1.8"
-        fill="rgba(240, 160, 48, 0.14)"
+        fill="rgba(210, 172, 71, 0.14)"
       />
       <path
         d="M8 8.5h5M8 12h3.5"
-        stroke="#FFE29A"
+        stroke="#F7EF8A"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
       <path
         d="M17 14l3-3m0 0l-3-3m3 3H12.5"
-        stroke="#FFE29A"
+        stroke="#F7EF8A"
         strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -52,7 +52,7 @@ function WaitingTurnIcon() {
       <circle cx="12" cy="12" r="9" stroke="#9FB0C0" strokeWidth="1.8" />
       <path
         d="M12 7.5V12l3 2"
-        stroke="#FFE29A"
+        stroke="#F7EF8A"
         strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -96,7 +96,7 @@ export default function ActionBar({
     const onKeyDown = (event) => {
       const target = event.target;
       const isTyping = target?.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target?.tagName || '');
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || isTyping || document.querySelector('.modal-overlay')) return;
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || isTyping || document.querySelector('.modal-overlay, dialog[open]')) return;
       if (event.key.toLowerCase() === 'e') {
         event.preventDefault();
         onAct('endTurn');

@@ -52,8 +52,8 @@ export default function ResultsModal({
         {/* Winner Highlight */}
         <div
           style={{
-            background: 'rgba(251, 191, 36, 0.2)',
-            border: '2px solid #fbbf24',
+            background: 'rgba(210, 172, 71, 0.2)',
+            border: '2px solid #D2AC47',
             borderRadius: '12px',
             padding: '14px',
             textAlign: 'center',
@@ -63,7 +63,7 @@ export default function ResultsModal({
           <div style={{ fontSize: '13px', textTransform: 'uppercase', letterSpacing: '1px', opacity: 0.85 }}>
             Winner{result.winners.length > 1 ? 's' : ''} (Lowest Total Score)
           </div>
-          <div style={{ fontSize: '22px', fontWeight: 900, color: '#fde047', marginTop: '4px' }}>
+          <div style={{ fontSize: '22px', fontWeight: 900, color: '#EDC967', marginTop: '4px' }}>
             🏆 {winnerNames} (Score: {result.min})
           </div>
         </div>
@@ -74,7 +74,7 @@ export default function ResultsModal({
         </p>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', marginBottom: '20px' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.2)', textAlign: 'left', color: '#fde047' }}>
+            <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.2)', textAlign: 'left', color: '#EDC967' }}>
               <th style={{ padding: '8px' }}>Player</th>
               <th style={{ padding: '8px' }}>Cards</th>
               <th style={{ padding: '8px' }}>Round</th>
@@ -90,7 +90,7 @@ export default function ResultsModal({
                   key={s.id}
                   style={{
                     borderBottom: '1px solid rgba(255,255,255,0.1)',
-                    background: isWinner ? 'rgba(251, 191, 36, 0.15)' : 'transparent',
+                    background: isWinner ? 'rgba(210, 172, 71, 0.15)' : 'transparent',
                     fontWeight: isWinner ? 800 : 500,
                   }}
                 >
@@ -125,7 +125,7 @@ export default function ResultsModal({
                       '—'
                     )}
                   </td>
-                  <td style={{ padding: '8px', color: isWinner ? '#fde047' : '#fff', fontWeight: 800 }}>
+                  <td style={{ padding: '8px', color: isWinner ? '#EDC967' : '#fff', fontWeight: 800 }}>
                     {s.score}
                   </td>
                   <td style={{ padding: '8px' }}>{playerObj ? playerObj.total : s.score}</td>

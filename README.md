@@ -109,7 +109,7 @@ The `frontend/` directory is built with **React + Vite**. The repository root ha
    - **Value**: Your deployed backend URL (e.g. `https://your-cabo-backend.onrender.com`)
 7. Click **Deploy**. Vercel provides your frontend HTTPS URL.
 
-> **💡 In-Game Server Switcher:** Players can also enter or switch the backend server URL directly on the lobby screen by clicking the **Server** button.
+> The frontend uses the backend configured at build time. Redeploy after changing `VITE_BACKEND_URL`.
 
 ---
 
@@ -125,7 +125,7 @@ Because Vercel serverless functions do not maintain long-lived WebSocket connect
    - **Build Command**: `npm install`
    - **Start Command**: `npm start`
 4. Create the service. Once it deploys, open `https://YOUR-SERVICE.onrender.com/health`; it should show `ok`. Copy the service URL (no `/health`).
-5. In Render **Environment**, set `ALLOWED_ORIGINS` to your exact Vercel site origin, for example `https://your-cabo-game.vercel.app` (no trailing slash). Localhost origins are already allowed for development.
+5. In Render **Environment**, set `ALLOWED_ORIGINS` to your exact Vercel site origin, for example `https://your-cabo-game.vercel.app` (no trailing slash). Set `NODE_ENV=production` on Render to exclude development origins.
 6. In Vercel, open the project’s **Settings > Environment Variables** and set `VITE_BACKEND_URL` to the Render URL, for example `https://your-cabo-backend.onrender.com`.
 7. Redeploy both services after changing their settings.
 8. Open the Vercel site and create a room to confirm the Socket.IO connection works.

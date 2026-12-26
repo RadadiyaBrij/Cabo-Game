@@ -68,7 +68,7 @@ export default function Card({
     'cabo-svg-card',
     isBig ? 'big' : '',
     isFaceUp ? 'card-face' : 'card-back',
-    isActivelyPeeked ? 'card-known ring-2 ring-amber-400' : '',
+    isActivelyPeeked ? 'card-known ring-2 ring-[#D2AC47]' : '',
     isSelected ? 'card-selected' : '',
     isLocked ? 'card-locked' : '',
     isGlow ? 'card-glow' : '',

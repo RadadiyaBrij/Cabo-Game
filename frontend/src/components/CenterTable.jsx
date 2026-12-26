@@ -32,8 +32,8 @@ export default function CenterTable({
       {isMatchOpen && (
         <div
           style={{
-            background: 'linear-gradient(90deg, #0f766e, #065f46)',
-            border: '1px solid #34d399',
+            background: 'linear-gradient(90deg, #681933, #380C20)',
+            border: '1px solid #EDC967',
             borderRadius: '12px',
             padding: '10px 16px',
             textAlign: 'center',
@@ -51,7 +51,7 @@ export default function CenterTable({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left' }}>
             <span>⚡ MATCH WINDOW OPEN!</span>
             <span style={{ fontWeight: 500 }}>
-              Numerical value: <strong style={{ color: '#fde047', fontSize: '16px' }}>{opp.value}</strong>.
+              Numerical value: <strong style={{ color: '#EDC967', fontSize: '16px' }}>{opp.value}</strong>.
               Anyone with a {opp.value} can discard it now!
             </span>
           </div>
@@ -61,7 +61,7 @@ export default function CenterTable({
               style={{
                 padding: '6px 14px',
                 fontSize: '13px',
-                background: matchMode ? '#dc2626' : 'linear-gradient(135deg, #f59e0b, #d97706)',
+                background: matchMode ? '#dc2626' : 'linear-gradient(135deg, #D2AC47, #AE8625)',
                 color: '#fff',
                 border: 'none',
               }}
@@ -92,7 +92,7 @@ export default function CenterTable({
           />
           <div style={{ marginTop: '4px', opacity: 0.9 }}>
             Draw Deck ({deckCount})
-            {canDraw && <div style={{ color: '#fbbf24', fontSize: '11px', fontWeight: 700 }}>Click to draw!</div>}
+            {canDraw && <div style={{ color: '#D2AC47', fontSize: '11px', fontWeight: 700 }}>Click to draw!</div>}
           </div>
         </div>
 
@@ -105,7 +105,7 @@ export default function CenterTable({
           )}
           <div style={{ marginTop: '4px', opacity: 0.9 }}>
             Discard Pile
-            {isMatchOpen && <div style={{ color: '#34d399', fontSize: '11px', fontWeight: 700 }}>⚡ Match open!</div>}
+            {isMatchOpen && <div style={{ color: '#EDC967', fontSize: '11px', fontWeight: 700 }}>⚡ Match open!</div>}
           </div>
         </div>
 
@@ -113,7 +113,7 @@ export default function CenterTable({
         {isMyTurn && turn?.drawn && (
           <div style={{ textAlign: 'center', fontSize: '13px', fontWeight: 600 }}>
             <Card card={turn.drawn} isBig isGlow />
-            <div style={{ marginTop: '4px', color: '#fbbf24', fontWeight: 700 }}>
+            <div style={{ marginTop: '4px', color: '#D2AC47', fontWeight: 700 }}>
               You drew this
             </div>
           </div>

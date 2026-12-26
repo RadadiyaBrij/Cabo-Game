@@ -16,8 +16,7 @@ const server = http.createServer(app);
 const allowedOrigins = new Set([
   ...(process.env.ALLOWED_ORIGINS || '').split(',').map((origin) => origin.trim().replace(/\/$/, '')).filter(Boolean),
   process.env.FRONTEND_URL && process.env.FRONTEND_URL.trim().replace(/\/$/, ''),
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
+  ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173']),
 ].filter(Boolean));
 const isAllowedOrigin = (origin) => !origin || allowedOrigins.has(origin.replace(/\/$/, ''));
 const io = new Server(server, {
@@ -30,6 +29,16 @@ const io = new Server(server, {
 
 const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
 const localDist = path.join(__dirname, 'dist');
+
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:");
+  next();
+});
 
 app.get('/health', (_req, res) => res.send('ok'));
 
@@ -48,14 +57,6 @@ const MAX_PLAYERS = 8;
 const rooms = new Map();
 const disconnectTimers = new Map();
 const rateWindows = new Map();
-
-app.use((_req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  next();
-});
 
 function isRateLimited(key, maxEvents, windowMs) {
   const now = Date.now();
@@ -170,7 +171,6 @@ function newRoom(hostPlayer) {
     hostId: hostPlayer.id,
     players: [hostPlayer],
     phase: 'lobby', // lobby | playing | over
-    settings: { aid: true }, // aid = client keeps showing cards you know
     round: 0,
     deck: [],
     discard: [],
@@ -190,7 +190,7 @@ function makePlayer(socket, name, room) {
   let nm = (String(name || 'Player').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16)) || 'Player';
   let base = nm, n = 2;
   while (taken.includes(nm)) nm = `${base} ${n++}`;
-  return { id: rid(4), token: rid(16), name: nm, socketId: socket.id, connected: true, cards: [], total: 0, wins: 0 };
+  return { id: rid(12), token: rid(16), name: nm, socketId: socket.id, connected: true, cards: [], total: 0, wins: 0 };
 }
 function bind(socket, room, p) {
   socket.data.code = room.code;
@@ -409,7 +409,6 @@ function stateFor(room, viewer) {
     phase: room.phase,
     round: room.round,
     hostId: room.hostId,
-    settings: room.settings,
     you: viewer.id,
     players: room.players.map((p) => ({
       id: p.id,
@@ -739,6 +738,28 @@ function handleAct(room, p, m) {
 
 /* -------------------------------- sockets -------------------------------- */
 io.on('connection', (socket) => {
+  // Only accept the game's flat payloads and Socket.IO acknowledgements.
+  socket.use(([event, ...args], next) => {
+    const ack = typeof args.at(-1) === 'function' ? args.pop() : null;
+    const [data] = args;
+    const reject = () => ack?.({ error: 'Invalid game request' });
+    if (isRateLimited(socket.id + ':events', 100, 10000)) {
+      ack?.({ error: 'Too many requests. Please wait a moment.' });
+      return;
+    }
+    if (event === 'leave' && !args.length) return next();
+    if (args.length !== 1 || !data || Object.getPrototypeOf(data) !== Object.prototype) return reject();
+    const fields = Object.entries(data);
+    if (fields.length > 8 || fields.some(([key, value]) =>
+      key.length > 24 || (value !== null && typeof value !== 'boolean' &&
+      (typeof value !== 'string' || value.length > 128)))) return reject();
+    if (['create', 'join'].includes(event) && typeof data.name !== 'string') return reject();
+    if (['join', 'resume'].includes(event) && typeof data.code !== 'string') return reject();
+    if (event === 'resume' && (typeof data.token !== 'string' || !/^[a-f0-9]{32}$/.test(data.token))) return reject();
+    if (event === 'act' && (typeof data.type !== 'string' ||
+        ['skip', 'swap'].some(key => key in data && typeof data[key] !== 'boolean'))) return reject();
+    next();
+  });
   const getCtx = () => {
     const room = rooms.get(socket.data.code);
     const p = room && room.players.find((x) => x.id === socket.data.pid);
@@ -778,7 +799,7 @@ io.on('connection', (socket) => {
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
     const room = rooms.get(String((d && d.code) || '').toUpperCase());
     const p = room && room.players.find((x) => x.token === (d && d.token));
-    if (!p) return cb({ error: 'Session expired' });
+    if (!p) return cb({ error: 'Session expired', reason: 'SESSION_EXPIRED' });
     if (p.connected && io.sockets.sockets.has(p.socketId)) return cb({ error: 'This seat is already open in another tab' });
     clearTimeout(p.disconnectTimer);
     clearDisconnectTimer(p.id);
@@ -788,13 +809,6 @@ io.on('connection', (socket) => {
     restartAfterDeparture(room);
     ensureHost(room);
     cb({ ok: true });
-    broadcast(room);
-  });
-
-  socket.on('settings', (d) => {
-    const { room, p } = getCtx();
-    if (!room || room.hostId !== p.id || room.phase === 'playing') return;
-    room.settings.aid = !!(d && d.aid);
     broadcast(room);
   });
 
@@ -839,6 +853,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    rateWindows.delete(socket.id + ':events');
     const { room, p } = getCtx();
     if (!room || !p || p.socketId !== socket.id) return;
     p.connected = false;

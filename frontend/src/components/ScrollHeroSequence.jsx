@@ -39,7 +39,7 @@ const CARD_H = 1.34;
 const CARD_THICK = 0.011;
 const CARD_RADIUS = 0.06;
 
-// Base bundle sits horizontally flat on the emerald ground; top 10 peel out to sides
+// Base bundle sits horizontally flat on the burgundy ground; top 10 peel out to sides
 const BASE_STACK_COUNT = 34;
 const HERO_FLOAT_COUNT = 10;
 
@@ -66,14 +66,14 @@ function easeInOutCubic(t) {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-function createEmeraldFeltTexture() {
+function createBurgundyFeltTexture() {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#0a3326';
+  ctx.fillStyle = '#551327';
   ctx.fillRect(0, 0, size, size);
 
   const imgData = ctx.getImageData(0, 0, size, size);
@@ -82,10 +82,11 @@ function createEmeraldFeltTexture() {
   for (let i = 0; i < data.length; i += 4) {
     s = (s * 16807) % 2147483647;
     const n = ((s & 255) - 128) * 0.055;
-    data[i] = Math.max(0, Math.min(255, 8 + n * 0.6));
-    data[i + 1] = Math.max(0, Math.min(255, 52 + n));
-    data[i + 2] = Math.max(0, Math.min(255, 39 + n * 0.8));
-    data[i + 3] = 255;
+    // Vary the brightness of the base felt without changing its hue.
+    const grain = 1 + n / 85;
+    data[i] *= grain;
+    data[i + 1] *= grain;
+    data[i + 2] *= grain;
   }
   ctx.putImageData(imgData, 0, 0);
 
@@ -142,14 +143,14 @@ export default function ScrollHeroSequence({
     renderer.toneMappingExposure = 1.06;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.setClearColor(0x072219, 1);
+    renderer.setClearColor(0x370E1B, 1);
 
     const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
 
-    // 2. Scene & Fog matching #072219
+    // 2. Scene & Fog matching #370E1B
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x072219);
-    scene.fog = new THREE.FogExp2(0x072219, 0.045);
+    scene.background = new THREE.Color(0x370E1B);
+    scene.fog = new THREE.FogExp2(0x370E1B, 0.045);
 
     // 3. Camera framed for grounded horizontal bundle at start, widening smoothly to arch spread
     const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 70);
@@ -157,7 +158,7 @@ export default function ScrollHeroSequence({
     camera.lookAt(0, 0.28, 0);
 
     // 4. Studio Lighting (bright balanced key + overhead bounce so upper arch cards stay crisp)
-    const hemiLight = new THREE.HemisphereLight(0xc8f7e4, 0x051a12, 0.96);
+    const hemiLight = new THREE.HemisphereLight(0xffdfd6, 0x290A15, 0.96);
     scene.add(hemiLight);
 
     const keyLight = new THREE.SpotLight(0xfff8eb, 42, 30, Math.PI * 0.38, 0.58, 1.15);
@@ -171,7 +172,7 @@ export default function ScrollHeroSequence({
     scene.add(keyLight);
     scene.add(keyLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0x34d399, 0.95);
+    const rimLight = new THREE.DirectionalLight(0xEDC967, 0.95);
     rimLight.position.set(5.0, 4.5, -5.0);
     scene.add(rimLight);
 
@@ -179,12 +180,12 @@ export default function ScrollHeroSequence({
     frontFill.position.set(0.8, 3.2, 7.0);
     scene.add(frontFill);
 
-    const goldFill = new THREE.PointLight(0xf5c451, 4.5, 16, 1.5);
+    const goldFill = new THREE.PointLight(0xEDC967, 4.5, 16, 1.5);
     goldFill.position.set(3.2, 2.4, 3.8);
     scene.add(goldFill);
 
-    // 5. Emerald Felt Table Plane at y = 0
-    const feltTex = createEmeraldFeltTexture();
+    // 5. Burgundy felt table plane at y = 0
+    const feltTex = createBurgundyFeltTexture();
     const tableGeo = new THREE.PlaneGeometry(52, 52);
     const tableMat = new THREE.MeshStandardMaterial({
       map: feltTex,
@@ -574,7 +575,7 @@ export default function ScrollHeroSequence({
     };
   }, []);
 
-  // Custom cursor + subtle emerald spotlight + 3D parallax input (desktop fine pointer only)
+  // Custom cursor + subtle burgundy spotlight + 3D parallax input (desktop fine pointer only)
   useEffect(() => {
     const pinEl = pinRef.current;
     const cursorEl = cursorRef.current;
@@ -665,10 +666,10 @@ export default function ScrollHeroSequence({
         )}
       </div>
 
-      {/* Subtle radial edge vignette blending outer edges into #072219 */}
+      {/* Subtle radial edge vignette blending outer edges into #370E1B */}
       <div className="hero-seq-vignette" aria-hidden="true" />
 
-      {/* Subtle cursor-tracking ambient spotlight over the emerald felt */}
+      {/* Subtle cursor-tracking ambient spotlight over the burgundy felt */}
       <div className="hero-seq-bg-glow" aria-hidden="true" />
 
       {/* Custom ring cursor (desktop fine pointer only, hidden outside hero) */}

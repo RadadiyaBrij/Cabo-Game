@@ -134,10 +134,10 @@ export default function PlayerPanel({
   return (
     <div
       className={`glass-panel p-3 text-center transition-all ${
-        isCurrentTurn ? 'ring-2 ring-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.35)]' : ''
+        isCurrentTurn ? 'ring-2 ring-[#D2AC47] shadow-[0_0_20px_rgba(210,172,71,0.35)]' : ''
       } ${isMe ? 'max-w-sm mx-auto mt-4' : 'min-w-[170px]'}`}
       style={{
-        border: isCurrentTurn ? '2px solid #fbbf24' : '1px solid rgba(255, 255, 255, 0.12)',
+        border: isCurrentTurn ? '2px solid #D2AC47' : '1px solid rgba(255, 255, 255, 0.12)',
         borderRadius: '16px',
         padding: '12px',
       }}
@@ -225,7 +225,7 @@ export default function PlayerPanel({
 
       {/* Score */}
       {player.score != null && (
-        <div style={{ marginTop: '8px', fontWeight: 800, color: '#fde047', fontSize: '14px' }}>
+        <div style={{ marginTop: '8px', fontWeight: 800, color: '#EDC967', fontSize: '14px' }}>
           Round Score: {player.score}
         </div>
       )}

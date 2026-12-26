@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 300" width="700" height="300" role="img" aria-label="CABO">
   <defs>
     <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="210">
-      <stop offset="0" stop-color="#FFE29A"/>
-      <stop offset="1" stop-color="#F0A030"/>
+      <stop offset="0" stop-color="#AE8625"/>
+      <stop offset="0.36" stop-color="#F7EF8A"/>
+      <stop offset="0.68" stop-color="#D2AC47"/>
+      <stop offset="1" stop-color="#EDC967"/>
     </linearGradient>
     <linearGradient id="ivory" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="210">
       <stop offset="0" stop-color="#FFFFFF"/>
@@ -10,7 +12,7 @@
     </linearGradient>
     <filter id="glow" x="-20%" y="-30%" width="140%" height="160%">
       <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b"/>
-      <feFlood flood-color="#F5B041" flood-opacity="0.35"/>
+      <feFlood flood-color="#D2AC47" flood-opacity="0.35"/>
       <feComposite in2="b" operator="in"/>
       <feMerge>
         <feMergeNode/>

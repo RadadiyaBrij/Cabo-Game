@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { ArrowLeftRight, Layers, Zap } from 'lucide-react';
 import PlayerSeat from './PlayerSeat';
 import Card from './Card';
 
@@ -272,7 +273,7 @@ export default function RoundTable({
             {actionNotice && (
               <div className={`table-action-notice notice-${actionNotice.type}`} role="status" aria-live="polite">
                 <span className="table-action-notice-icon" aria-hidden="true">
-                  {actionNotice.type === 'match' ? '⚡' : actionNotice.type === 'replace' ? '🔄' : '🂠'}
+                  {actionNotice.type === 'match' ? <Zap size={18} /> : actionNotice.type === 'replace' ? <ArrowLeftRight size={18} /> : <Layers size={18} />}
                 </span>
                 <span className="table-action-notice-copy">
                   <strong>{actionNotice.title}</strong>
