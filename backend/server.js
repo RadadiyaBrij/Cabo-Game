@@ -36,7 +36,7 @@ app.use((_req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:");
+  res.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:");
   next();
 });
 
@@ -820,6 +820,32 @@ function handleAct(room, p, m) {
   return 'Unknown action';
 }
 
+// Enable enforcement on Render after rolling out the frontend site key.
+async function verifyEntry(socket, action, token) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret) return true;
+  if (typeof token !== 'string' || !token.trim() || socket.data.verifying) return false;
+  socket.data.verifying = true;
+  try {
+    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body: new URLSearchParams({ secret, response: token }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result.success === true && result.action === action &&
+      [...allowedOrigins].some(origin => {
+        try { return new URL(origin).hostname === result.hostname; }
+        catch { return false; }
+      });
+  } catch {
+    return false;
+  } finally {
+    socket.data.verifying = false;
+  }
+}
+
 /* -------------------------------- sockets -------------------------------- */
 io.on('connection', (socket) => {
   // Only accept the game's flat payloads and Socket.IO acknowledgements.
@@ -836,7 +862,7 @@ io.on('connection', (socket) => {
     const fields = Object.entries(data);
     if (fields.length > 8 || fields.some(([key, value]) =>
       key.length > 24 || (value !== null && typeof value !== 'boolean' &&
-      (typeof value !== 'string' || value.length > 128)))) return reject();
+      (typeof value !== 'string' || value.length > (key === 'turnstileToken' && ['create', 'join'].includes(event) ? 2048 : 128))))) return reject();
     if (['create', 'join'].includes(event) && (typeof data.name !== 'string' || !cleanName(data.name))) {
       return ack?.({ error: 'Please enter your name.' });
     }
@@ -867,13 +893,15 @@ io.on('connection', (socket) => {
     cb(summary);
   });
 
-  socket.on('create', (d, cb = () => {}) => {
+  socket.on('create', async (d, cb = () => {}) => {
     const limit = d.roundLimit === undefined ? '0' : d.roundLimit;
     if (!validLimit(limit)) {
       return cb({ error: 'Choose 1 to 999 rounds or Unlimited.' });
     }
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
     if (isRateLimited(`${clientAddress(socket)}:create`, 4, 60_000)) return cb({ error: 'Too many rooms created. Please wait a minute.' });
+    if (!await verifyEntry(socket, 'create', d.turnstileToken)) return cb({ error: 'Verification failed. Please try again.' });
+    if (!socket.connected || getCtx().p) return cb({ error: 'Room session changed.' });
     const p = makePlayer(socket, d && d.name, null);
     const room = newRoom(p, Number(limit));
     bind(socket, room, p);
@@ -882,11 +910,13 @@ io.on('connection', (socket) => {
     broadcast(room);
   });
 
-  socket.on('join', (d, cb = () => {}) => {
+  socket.on('join', async (d, cb = () => {}) => {
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
     const code = String((d && d.code) || '').toUpperCase().trim();
     if (isRateLimited(`${clientAddress(socket)}:join`, 12, 60_000)) return cb({ error: 'Too many join attempts. Please wait a minute.' });
     if (!/^[A-HJ-NP-Z]{6}$/.test(code)) return cb({ error: 'Room code must be 6 letters.' });
+    if (!await verifyEntry(socket, 'join', d.turnstileToken)) return cb({ error: 'Verification failed. Please try again.' });
+    if (!socket.connected || getCtx().p) return cb({ error: 'Room session changed.' });
     const room = rooms.get(code);
     if (!room) return cb({ error: 'Room not found' });
     if (members(room).length >= MAX_PLAYERS) return cb({ error: `Room is full (max ${MAX_PLAYERS})` });

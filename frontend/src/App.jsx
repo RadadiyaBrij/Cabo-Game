@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import Lobby, { RoundChoice } from './components/Lobby';
+import EntryCheck from './components/EntryCheck';
 import RoundTable from './components/RoundTable';
 import InspectCardModal from './components/InspectCardModal';
 import ActionBar from './components/ActionBar';
@@ -130,6 +131,7 @@ export default function App() {
   const [joiningInvite, setJoiningInvite] = useState(() => Boolean(inviteCode()));
   const [preview, setPreview] = useState(null);
   const [joinPending, setJoinPending] = useState(false);
+  const [entryCheck, setEntryCheck] = useState(null);
 
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('cabo_sound') !== 'false');
   const [knownCards, setKnownCards] = useState({});
@@ -249,6 +251,7 @@ export default function App() {
     s.io.on('reconnect_failed', onReconnectFailed);
 
     s.on('disconnect', () => {
+      setEntryCheck(null);
       setJoinPending(false);
       showToast('⚠️ Disconnected from server — reconnecting...');
     });
@@ -400,31 +403,31 @@ export default function App() {
     });
   };
 
-  const handleCreateRoom = (roundLimit) => {
-    const name = playerName.trim();
-    if (!name) return showToast('Please enter your name first');
-    localStorage.setItem('cabo_name', name);
-    socket.emit('create', { name, roundLimit }, (res) => {
-      if (res?.error) return showToast(res.error);
-      sessionStorage.setItem('cabo_sess', JSON.stringify({ code: res.code, token: res.token }));
-    });
-  };
-
-  const handleJoinRoom = () => {
-    if (joinPending || preview?.full) return;
+  const enterRoom = (action, data) => {
+    if (joinPending || entryCheck || preview?.full) return;
     if (!socket?.connected) return showToast('Waiting for the server to reconnect.');
     const name = playerName.trim();
     if (!name) return showToast('Please enter your name first');
-    const code = roomCodeInput.trim().toUpperCase();
-    if (!code) return showToast('Please enter a 6-letter room code');
-    setJoinPending(true);
-    socket.emit('join', { name, code }, (res) => {
-      setJoinPending(false);
-      if (res?.error) return showToast(res.error);
-      localStorage.setItem('cabo_name', name);
-      sessionStorage.setItem('cabo_sess', JSON.stringify({ code, token: res.token }));
-    });
+    if (action === 'join' && !/^[A-HJ-NP-Z]{6}$/.test(data.code)) return showToast('Please enter a valid 6-letter room code');
+    const submit = turnstileToken => {
+      setEntryCheck(null);
+      if (!socket.connected) return showToast('Please reconnect and try again.');
+      setJoinPending(true);
+      socket.timeout(15000).emit(action, { name, ...data, turnstileToken }, (err, res) => {
+        setJoinPending(false);
+        if (err || !res?.ok) return showToast(res?.error || 'Connection timed out. Please try again.');
+        localStorage.setItem('cabo_name', name);
+        sessionStorage.setItem('cabo_sess', JSON.stringify({ code: res.code, token: res.token }));
+      });
+    };
+    if (!import.meta.env.VITE_TURNSTILE_SITE_KEY) return submit();
+    setEntryCheck({ action, submit, cancel: message => {
+      setEntryCheck(null);
+      if (message) showToast(message);
+    } });
   };
+  const handleCreateRoom = roundLimit => enterRoom('create', { roundLimit });
+  const handleJoinRoom = () => enterRoom('join', { code: roomCodeInput.trim().toUpperCase() });
 
   const handleStartGame = () => {
     socket.emit('start', {}, (res) => {
@@ -600,6 +603,7 @@ export default function App() {
             <div className="toast-msg"><span aria-hidden="true">&#9830;</span><span>{toastMsg}</span></div>
           </div>
         )}
+        {entryCheck && <EntryCheck request={entryCheck} />}
         {joiningInvite || preview ? (
           <main className="invite-entry">
             {preview ? <InvitePage preview={preview} name={playerName} setName={setPlayerName}
@@ -618,6 +622,7 @@ export default function App() {
           onToggleSound={toggleSound}
           onOpenRules={() => setShowRules(true)}
           onCreateRoom={handleCreateRoom}
+          entryPending={joinPending}
           onJoinRoom={handleJoinRoom}
           onStartGame={handleStartGame}
           onLeaveRoom={handleLeaveRoom}

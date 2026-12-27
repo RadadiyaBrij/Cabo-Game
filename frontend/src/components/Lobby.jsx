@@ -31,6 +31,7 @@ export default function Lobby({
   onToggleSound,
   onOpenRules,
   onCreateRoom,
+  entryPending,
   onJoinRoom,
   onStartGame,
   onSaveRounds,
@@ -275,7 +276,7 @@ export default function Lobby({
           </div>
 
           {choice}
-          <button className="home-btn-create" disabled={!valid} onClick={() => onCreateRoom(roundLimit)}>
+          <button className="home-btn-create" disabled={!valid || entryPending} onClick={() => onCreateRoom(roundLimit)}>
             <span>CREATE NEW ROOM</span>
             <span className="home-btn-arrow">→</span>
           </button>
@@ -298,7 +299,7 @@ export default function Lobby({
               }}
               className="home-code-input"
             />
-            <button className="home-btn-join" onClick={onJoinRoom}>
+            <button className="home-btn-join" disabled={entryPending} onClick={onJoinRoom}>
               <span>JOIN ROOM</span>
               <span className="home-btn-arrow">→</span>
             </button>
