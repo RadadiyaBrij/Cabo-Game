@@ -3266,6 +3266,10 @@ body.home-body-felt {
 .leave-prompt > svg { color: var(--gold-glow); }
 .leave-prompt h2 { font: 800 24px var(--font-serif); margin: 10px 0; }
 .leave-prompt p { margin: 0 0 20px; }
+.leave-prompt.entry-check { width: min(400px, 96vw); padding-inline: clamp(10px, 5vw, 22px); }
+.entry-check h2 { color: var(--gold-glow); margin-top: 0; }
+.entry-check p { line-height: 1.45; }
+.entry-widget { min-height: 65px; margin-bottom: 18px; }
 .leave-prompt .btn-danger { color: #fff; background: #901d36; }
 .modal-content table { font-variant-numeric: tabular-nums; }
 .modal-content th { background: #21071185; }

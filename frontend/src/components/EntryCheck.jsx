@@ -36,7 +36,7 @@ export default function EntryCheck({ request }) {
       widget = api.render(container.current, {
         sitekey: import.meta.env.VITE_TURNSTILE_SITE_KEY,
         action: request.action,
-        appearance: 'interaction-only',
+        appearance: 'always',
         theme: 'dark',
         size: 'flexible',
         callback: token => { if (active) request.submit(token); },
@@ -54,9 +54,10 @@ export default function EntryCheck({ request }) {
     };
   }, [request]);
   return (
-    <dialog ref={dialog} className="leave-prompt" aria-label="Room verification" onCancel={() => request.cancel()}>
-      <p role="status">Checking your browser…</p>
-      <div ref={container} />
+    <dialog ref={dialog} className="leave-prompt entry-check" aria-labelledby="entry-title" onCancel={() => request.cancel()}>
+      <h2 id="entry-title">{request.action === 'create' ? 'Before we create your room' : 'Before you join the table'}</h2>
+      <p role="status">We’re checking that you’re human to keep bots out of HushFlip.</p>
+      <div className="entry-widget" ref={container} />
       <button className="btn-ghost" onClick={() => request.cancel()}>Cancel</button>
     </dialog>
   );
