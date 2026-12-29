@@ -7,6 +7,7 @@ import RoundTable from './components/RoundTable';
 import InspectCardModal from './components/InspectCardModal';
 import ActionBar from './components/ActionBar';
 import RulesModal from './components/RulesModal';
+import ManualButton from './components/ManualButton';
 import ResultsModal from './components/ResultsModal';
 import { sounds } from './utils/audio';
 import { BookOpen, Volume2, VolumeX, LogOut, ChevronDown, ChevronUp, Zap, X, ArrowRight, Eye } from 'lucide-react';
@@ -769,6 +770,7 @@ export default function App() {
           <button className="btn-ghost" onClick={() => setShowRules(true)} title="Rules">
             <BookOpen size={16} /> Rules
           </button>
+          <ManualButton />
           <button className="btn-ghost" onClick={toggleSound} title="Sound">
             {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>

@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Volume2, VolumeX, BookOpen, ChevronDown } from 'lucide-react';
 import caboLogoImg from '../assets/cabo-logo.svg';
+import ManualButton from './ManualButton';
 import { getCardSvg, getCardBackSvg } from '../utils/cardAssets';
 import {
   clamp01,
@@ -725,6 +726,7 @@ export default function ScrollHeroSequence({
               <BookOpen size={17} />
               <span>Rules</span>
             </button>
+            <ManualButton home />
             <button
               className="home-icon-btn"
               onClick={onToggleSound}

@@ -90,7 +90,7 @@ export default function RulesModal({ onClose }) {
             </tbody>
           </table>
           <p style={{ fontSize: '12px', opacity: 0.8, margin: '4px 0 0 0' }}>
-            * Matching is strictly by numerical value: Red King (-1) and Black King (13) do not match each other.
+            All Kings match one another, even though red Kings score −1 and black Kings score 13.
           </p>
         </div>
 
@@ -140,7 +140,7 @@ export default function RulesModal({ onClose }) {
           <ul style={{ margin: '0 0 0 18px', padding: 0, fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>
             <li><strong>Your own matching card:</strong> Whenever a card is placed in the discard pile, anyone with a matching numerical value can discard it immediately!</li>
             <li><strong>Mistake penalty:</strong> Discarding a card that does not match incurs keeping your card plus <strong>+1 penalty card</strong> from the deck.</li>
-            <li><strong>First come, first served:</strong> Only the first player to match gets to discard. Late attempts incur a penalty card.</li>
+            <li><strong>First come, first served:</strong> Only the first valid match counts. Trying another card after a match is claimed costs a penalty card. The next draw closes the opportunity.</li>
             <li><strong>Opponent's matching card:</strong> You can discard an opponent's known card if it matches, but you must give them one of your own cards as compensation.</li>
           </ul>
         </div>
@@ -152,6 +152,7 @@ export default function RulesModal({ onClose }) {
           </h3>
           <ul style={{ margin: '0 0 0 18px', padding: 0, fontSize: '13.5px', lineHeight: 1.5, opacity: 0.9 }}>
             <li>Call CABO at the end of your turn if you believe your total card score is lowest.</li>
+            <li>The caller can’t match-discard during the final turns. Other players can still match unlocked cards.</li>
             <li><strong>🔒 Card Locking:</strong> The CABO caller's cards are protected from changes. Opponents cannot swap, replace, or discard any of the caller's cards.</li>
             <li><strong>Peeking permitted:</strong> Other players CAN still look at the CABO caller's cards with 9/10, Queen, or King powers. Swapping with them is prohibited.</li>
             <li><strong>Final turns:</strong> Every other player gets exactly one final turn.</li>

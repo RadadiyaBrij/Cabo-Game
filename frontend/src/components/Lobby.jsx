@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Volume2, VolumeX, BookOpen, Users, LogOut } from 'lucide-react';
 import HomeCard3D from './HomeCard3D';
 import ScrollHeroSequence from './ScrollHeroSequence';
+import ManualButton from './ManualButton';
 
 export function RoundChoice({ value, onChange, min, valid }) {
   const unlimited = value === '0';
@@ -60,14 +61,15 @@ export default function Lobby({
     return (
       <div style={{ maxWidth: '580px', margin: '0 auto', paddingTop: '20px' }}>
         {/* Top Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: '26px', fontWeight: 900, letterSpacing: '0.02em', color: '#faf5e8', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>🃏</span> CABO Room
           </h1>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             <button className="btn-ghost" onClick={onOpenRules}>
               <BookOpen size={16} /> Rules
             </button>
+            <ManualButton />
             <button className="btn-ghost" onClick={onToggleSound}>
               {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
             </button>
