@@ -7,6 +7,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
+const { isDeepStrictEqual } = require('node:util');
 const { Server } = require('socket.io');
 
 const fs = require('fs');
@@ -121,6 +122,7 @@ function makeCode() {
   return c;
 }
 function log(room, text) {
+  room.logCount = (room.logCount || 0) + 1;
   room.log.push(text);
   if (room.log.length > 100) room.log.shift();
 }
@@ -201,6 +203,7 @@ function makePlayer(socket, name, room) {
   return { id: rid(12), token: rid(16), name: nm, socketId: socket.id, connected: true, cards: [], total: 0, wins: 0 };
 }
 function bind(socket, room, p) {
+  socket.data.needsSnapshot = true;
   if (socket.data.preview) {
     socket.leave(socket.data.preview);
     delete socket.data.preview;
@@ -332,36 +335,6 @@ function advance(room) {
   }
 }
 
-function skipDisconnectedTurn(room, p) {
-  if (!room || !p || p.connected || room.phase !== 'playing') return false;
-  let changed = false;
-
-  if (room.pendingGive && room.pendingGive.from === p.id) {
-    room.pendingGive = null;
-    log(room, `${p.name} disconnected before giving compensation — skipped.`);
-    changed = true;
-  }
-
-  if (room.turn && room.turn.playerId === p.id) {
-    if (room.turn.drawn) {
-      const d = room.turn.drawn;
-      room.deck.push({ id: rid(12), rank: d.rank, suit: d.suit, value: d.value });
-      if (room.deck.length > 1) shuffle(room.deck);
-      room.turn.drawn = null;
-    }
-    if (room.turn.phase === 'final') {
-      log(room, `${p.name} (CABO) disconnected during final window — ending round.`);
-      endRound(room);
-    } else {
-      log(room, `${p.name} disconnected — skipping their turn.`);
-      advance(room);
-    }
-    changed = true;
-  }
-
-  return changed;
-}
-
 function leaveMatch(room, p) {
   clearDisconnectTimer(p.id);
   if (room.waiting.includes(p)) {
@@ -452,7 +425,7 @@ function finishMatch(room) {
 }
 
 /* ------------------------------ state for clients ------------------------ */
-function stateFor(room, viewer) {
+function publicState(room) {
   const over = room.phase === 'over';
   const t = room.turn;
   return {
@@ -462,8 +435,6 @@ function stateFor(room, viewer) {
     roundLimit: room.roundLimit,
     deal: room.deal,
     hostId: room.hostId,
-    you: viewer.id,
-    watching: room.waiting.includes(viewer),
     waiting: room.waiting.filter(p => p.connected).map(({ id, name }) => ({ id, name })),
     players: room.players.map((p) => ({
       id: p.id,
@@ -482,18 +453,45 @@ function stateFor(room, viewer) {
       target: t.target,
       kOwn: t.kOwn,
       kOther: t.kOther,
-      drawn: t.playerId === viewer.id ? t.drawn : null,
+      drawn: null,
       hasDrawn: !!t.drawn,
     },
     deckCount: room.deck.length,
-    discardTop: room.discard.length ? room.discard[room.discard.length - 1] : null,
+    discardTop: room.discard.length ? { ...room.discard.at(-1) } : null,
     opp: room.opp ? { state: room.opp.state, value: room.opp.value } : null,
     pendingGive: room.pendingGive,
     caller: room.caller,
-    result: room.result,
+    result: room.result && { ...room.result },
     initialPeekUntil: room.initialPeekUntil || 0,
     log: room.log.slice(-40),
   };
+}
+
+function stateFor(room, viewer, shared = publicState(room)) {
+  const turn = shared.turn?.playerId === viewer.id
+    ? { ...shared.turn, drawn: room.turn.drawn } : shared.turn;
+  return { ...shared, turn, you: viewer.id, watching: room.waiting.includes(viewer) };
+}
+
+// One redacted baseline per table. Private draws never enter this cache.
+const baselines = new WeakMap();
+function changesSince(previous, state, logCount) {
+  const patch = {};
+  const before = previous.state;
+  for (const key of Object.keys(state)) {
+    if (key === 'log' || key === 'players') continue;
+    if (!isDeepStrictEqual(before[key], state[key])) patch[key] = state[key];
+  }
+  if (before.players.length !== state.players.length ||
+      state.players.some((p, i) => before.players[i].id !== p.id)) {
+    patch.players = state.players;
+  } else {
+    const changed = state.players.filter((p, i) => !isDeepStrictEqual(p, before.players[i]));
+    if (changed.length) patch.changedPlayers = changed;
+  }
+  const added = logCount - previous.logCount;
+  if (added) patch.newLog = state.log.slice(-added);
+  return patch;
 }
 // Invite visitors see only the roster and round status, never table events.
 function closeRoom(room) {
@@ -525,7 +523,24 @@ function broadcast(room) {
   } else {
     room.previewKey = null;
   }
-  for (const p of members(room)) if (p.socketId) io.to(p.socketId).emit('state', stateFor(room, p));
+  const shared = publicState(room);
+  const previous = baselines.get(room);
+  const logCount = room.logCount || 0;
+  const patch = previous && changesSince(previous, shared, logCount);
+  baselines.set(room, { state: shared, logCount });
+  const changed = patch && Object.keys(patch).length;
+  for (const p of members(room)) {
+    const socket = io.sockets.sockets.get(p.socketId);
+    if (!socket) continue;
+    if (!patch || socket.data.needsSnapshot || socket.handshake.auth?.stateProtocol !== 1) {
+      socket.data.needsSnapshot = false;
+      socket.emit('state', stateFor(room, p, shared));
+    } else if (changed) {
+      const update = { ...patch, watching: room.waiting.includes(p) };
+      if (patch.turn?.playerId === p.id) update.turn = { ...patch.turn, drawn: room.turn.drawn };
+      socket.emit('statePatch', update);
+    }
+  }
 }
 
 // Broadcast a visible animation event to all players in the room.
@@ -820,11 +835,28 @@ function handleAct(room, p, m) {
   return 'Unknown action';
 }
 
-// Enable enforcement on Render after rolling out the frontend site key.
-async function verifyEntry(socket, action, token) {
+const PASS_TTL = 24 * 60 * 60 * 1000;
+function signPass(secret, socket, payload) {
+  const headers = socket.handshake.headers;
+  return crypto.createHmac('sha256', secret)
+    .update(JSON.stringify(['hushflip-entry-v1', headers.origin, headers['user-agent'], payload]))
+    .digest('base64url');
+}
+
+function validPass(secret, socket, pass) {
+  if (typeof pass !== 'string' || !/^\d{13}\.[\w-]{22}\.[\w-]{43}$/.test(pass)) return false;
+  const [expires, nonce, signature] = pass.split('.');
+  if (Number(expires) <= Date.now()) return false;
+  const expected = signPass(secret, socket, expires + '.' + nonce);
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+}
+
+// A remembered pass never renews itself. Only a fresh Siteverify success issues one.
+async function verifyEntry(socket, action, { turnstileToken: token, entryPass }) {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return true;
-  if (typeof token !== 'string' || !token.trim() || socket.data.verifying) return false;
+  if (!secret || validPass(secret, socket, entryPass)) return {};
+  const failure = { error: 'Verification failed. Please try again.', verificationRequired: true };
+  if (typeof token !== 'string' || !token.trim() || socket.data.verifying) return failure;
   socket.data.verifying = true;
   try {
     const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
@@ -832,15 +864,18 @@ async function verifyEntry(socket, action, token) {
       body: new URLSearchParams({ secret, response: token }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return failure;
     const result = await response.json();
-    return result.success === true && result.action === action &&
+    const verified = result.success === true && result.action === action &&
       [...allowedOrigins].some(origin => {
         try { return new URL(origin).hostname === result.hostname; }
         catch { return false; }
       });
+    if (!verified) return failure;
+    const payload = (Date.now() + PASS_TTL) + '.' + crypto.randomBytes(16).toString('base64url');
+    return { entryPass: payload + '.' + signPass(secret, socket, payload) };
   } catch {
-    return false;
+    return failure;
   } finally {
     socket.data.verifying = false;
   }
@@ -900,13 +935,14 @@ io.on('connection', (socket) => {
     }
     if (getCtx().p) return cb({ error: 'Already seated in a room' });
     if (isRateLimited(`${clientAddress(socket)}:create`, 4, 60_000)) return cb({ error: 'Too many rooms created. Please wait a minute.' });
-    if (!await verifyEntry(socket, 'create', d.turnstileToken)) return cb({ error: 'Verification failed. Please try again.' });
+    const verification = await verifyEntry(socket, 'create', d);
+    if (verification.error) return cb(verification);
     if (!socket.connected || getCtx().p) return cb({ error: 'Room session changed.' });
     const p = makePlayer(socket, d && d.name, null);
     const room = newRoom(p, Number(limit));
     bind(socket, room, p);
     log(room, `${p.name} created the room.`);
-    cb({ ok: true, code: room.code, token: p.token });
+    cb({ ok: true, code: room.code, token: p.token, ...verification });
     broadcast(room);
   });
 
@@ -915,18 +951,19 @@ io.on('connection', (socket) => {
     const code = String((d && d.code) || '').toUpperCase().trim();
     if (isRateLimited(`${clientAddress(socket)}:join`, 12, 60_000)) return cb({ error: 'Too many join attempts. Please wait a minute.' });
     if (!/^[A-HJ-NP-Z]{6}$/.test(code)) return cb({ error: 'Room code must be 6 letters.' });
-    if (!await verifyEntry(socket, 'join', d.turnstileToken)) return cb({ error: 'Verification failed. Please try again.' });
+    const verification = await verifyEntry(socket, 'join', d);
+    if (verification.error) return cb(verification);
     if (!socket.connected || getCtx().p) return cb({ error: 'Room session changed.' });
     const room = rooms.get(code);
-    if (!room) return cb({ error: 'Room not found' });
-    if (members(room).length >= MAX_PLAYERS) return cb({ error: `Room is full (max ${MAX_PLAYERS})` });
+    if (!room) return cb({ error: 'Room not found', ...verification });
+    if (members(room).length >= MAX_PLAYERS) return cb({ error: `Room is full (max ${MAX_PLAYERS})`, ...verification });
     const p = makePlayer(socket, d.name, room);
     const watching = room.phase !== 'lobby';
     if (watching) room.waiting.push(p);
     else room.players.push(p);
     bind(socket, room, p);
     log(room, watching ? `${p.name} is watching.` : `${p.name} joined.`);
-    cb({ ok: true, code, token: p.token });
+    cb({ ok: true, code, token: p.token, ...verification });
     broadcast(room);
   });
 
@@ -1004,6 +1041,7 @@ io.on('connection', (socket) => {
     room.round = 0;
     room.history = [];
     room.log = [];
+    baselines.delete(room);
     for (const player of room.players) {
       player.total = 0;
       player.wins = 0;
@@ -1026,13 +1064,14 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('leave', () => {
+  socket.on('leave', (cb) => {
     const { room, p } = getCtx();
     if (!room || !p) return;
     socket.leave(room.code);
     socket.data = {};
     const deleted = leaveMatch(room, p);
     if (!deleted) broadcast(room);
+    if (typeof cb === 'function') cb();
   });
 
   socket.on('disconnect', () => {
@@ -1093,7 +1132,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  app, server, io, rooms, newRoom, makePlayer, startRound, advance, endRound,
+  app, server, io, rooms, newRoom, makePlayer, startRound, advance, endRound, broadcast, bind,
   handleAct, handleMatch, handlePower, cardValue, powerOf, total, makeDeck,
-  drawFromDeck, swapCards, findCard, stateFor, penalty, leaveMatch, skipDisconnectedTurn
+  drawFromDeck, swapCards, findCard, stateFor, penalty, leaveMatch
 };

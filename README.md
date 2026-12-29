@@ -1,4 +1,6 @@
-# 🃏 CABO Online – Complete Card Game
+# HushFlip
+
+**[Play HushFlip online](https://hushflip.lowzy.workers.dev/)**
 
 A real-time multiplayer card game based on the complete rules of **CABO**, cleanly separated into **`frontend/`** (React + Vite) and **`backend/`** (Node.js + Express + Socket.IO).
 
@@ -8,9 +10,9 @@ A real-time multiplayer card game based on the complete rules of **CABO**, clean
 
 ```
 cabo-game/
-├── frontend/             # Modern React + Vite frontend (Deploy to Vercel)
+├── frontend/             # React + Vite frontend on Cloudflare Workers
 │   ├── src/
-│   │   ├── components/   # Card, PlayerPanel, CenterTable, ActionBar, RulesModal, ResultsModal, Lobby
+│   │   ├── components/   # Card, PlayerSeat, RoundTable, ActionBar, RulesModal, ResultsModal, Lobby
 │   │   ├── utils/        # Web Audio synthesizer & constants
 │   │   ├── styles/       # Luxury casino felt styles & animations
 │   │   ├── App.jsx       # Real-time state manager
@@ -22,7 +24,6 @@ cabo-game/
 │
 ├── backend/              # Authoritative game engine & WebSockets (Deploy to Render / Railway / VPS)
 │   ├── server.js         # Full authoritative rules engine & room management
-│   ├── test-cabo.js      # Automated unit test suite
 │   └── package.json
 │
 ├── package.json          # Root scripts to orchestrate frontend & backend
@@ -74,13 +75,7 @@ cd backend && npm install && cd ..
 cd frontend && npm install && cd ..
 ```
 
-### 2. Run Tests
-```bash
-npm test
-# Or: cd backend && npm test
-```
-
-### 3. Run Development Servers
+### 2. Run Development Servers
 ```bash
 # Terminal 1: Start backend server (port 3000)
 npm run dev:backend
@@ -92,7 +87,14 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 ---
 
-## 🌐 Deploy Frontend to Vercel
+## Frontend deployment
+
+The live site uses Cloudflare Workers static assets. Use `frontend` as the root directory,
+`npm ci && npm run build` as the build command and `dist` as the static asset directory.
+Set `VITE_BACKEND_URL` to the Render service URL and `VITE_TURNSTILE_SITE_KEY` to the public widget key.
+Keep `TURNSTILE_SECRET_KEY` on Render only.
+
+### Alternative deployment on Vercel
 
 The `frontend/` directory is built with **React + Vite**. The repository root has a Vercel configuration that builds it from the monorepo.
 
@@ -115,7 +117,7 @@ The `frontend/` directory is built with **React + Vite**. The repository root ha
 
 ## 🖥️ Deploy Backend (WebSockets)
 
-Because Vercel serverless functions do not maintain long-lived WebSocket connections, host the lightweight Node server on any of the following platforms:
+The Node server maintains the multiplayer WebSocket connections on Render.
 
 1. Push the repository to GitHub.
 2. In [Render](https://render.com), choose **New + > Web Service**, then connect the repository.
@@ -125,9 +127,9 @@ Because Vercel serverless functions do not maintain long-lived WebSocket connect
    - **Build Command**: `npm install`
    - **Start Command**: `npm start`
 4. Create the service. Once it deploys, open `https://YOUR-SERVICE.onrender.com/health`; it should show `ok`. Copy the service URL (no `/health`).
-5. In Render **Environment**, set `ALLOWED_ORIGINS` to your exact Vercel site origin, for example `https://your-cabo-game.vercel.app` (no trailing slash). Set `NODE_ENV=production` on Render to exclude development origins.
-6. In Vercel, open the project’s **Settings > Environment Variables** and set `VITE_BACKEND_URL` to the Render URL, for example `https://your-cabo-backend.onrender.com`.
+5. In Render **Environment**, include `https://hushflip.lowzy.workers.dev` in `ALLOWED_ORIGINS`. Separate additional origins with commas. Set `NODE_ENV=production` on Render to exclude development origins.
+6. In the frontend build settings, set `VITE_BACKEND_URL` to the Render URL, for example `https://your-cabo-backend.onrender.com`.
 7. Redeploy both services after changing their settings.
-8. Open the Vercel site and create a room to confirm the Socket.IO connection works.
+8. Open the site and create a room to confirm the Socket.IO connection works.
 
 The backend stores rooms in memory, so active rooms are lost if Render restarts or sleeps the service. Players also need the same backend service URL to join the same rooms.

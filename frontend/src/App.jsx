@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
+import { applyRoomPatch } from './utils/roomState';
 import Lobby, { RoundChoice } from './components/Lobby';
 import EntryCheck from './components/EntryCheck';
 import RoundTable from './components/RoundTable';
@@ -149,7 +150,6 @@ export default function App() {
 
   const toastTimerRef = useRef(null);
   const lastKeyRef = useRef('');
-  const lastLogLenRef = useRef(0);
   const animIdRef = useRef(0);
   const roomStateRef = useRef(null);
 
@@ -190,6 +190,8 @@ export default function App() {
   // Connect socket
   useEffect(() => {
     const s = io(DEFAULT_SERVER, {
+      autoConnect: false,
+      auth: { stateProtocol: 1 },
       transports: ['polling', 'websocket'],
       reconnectionAttempts: 10,
     });
@@ -198,6 +200,7 @@ export default function App() {
       if (!inviteCode() || roomStateRef.current) return;
       setJoiningInvite(false);
       if (res.error) {
+        s.disconnect();
         clearInvite();
         setPreview(null);
         showToast(res.error);
@@ -235,6 +238,8 @@ export default function App() {
             if (requestedRoom) clearInvite();
             setJoiningInvite(false);
             setRoomState(null);
+            roomStateRef.current = null;
+            s.disconnect();
             showToast(res.error);
           }
         });
@@ -250,15 +255,16 @@ export default function App() {
     };
     s.io.on('reconnect_failed', onReconnectFailed);
 
-    s.on('disconnect', () => {
+    s.on('disconnect', reason => {
+      if (reason === 'io client disconnect') return;
       setEntryCheck(null);
       setJoinPending(false);
       showToast('⚠️ Disconnected from server — reconnecting...');
     });
 
-    s.on('state', (st) => {
+    const receiveState = st => {
       // Sound cues based on log changes
-      if (st.log && st.log.length > lastLogLenRef.current) {
+      if (st.log.length && st.log !== roomStateRef.current?.log) {
         const latest = st.log[st.log.length - 1];
         if (latest.includes('called CABO')) sounds.cabo();
         else if (
@@ -270,7 +276,6 @@ export default function App() {
         else if (latest.includes('takes a penalty card') || latest.includes('fumbled')) sounds.penalty();
         else if (latest.includes('drew a card')) sounds.draw();
       }
-      lastLogLenRef.current = st.log ? st.log.length : 0;
 
       // New round detection
       if (st.code !== roomStateRef.current?.code || st.deal !== roomStateRef.current?.deal) {
@@ -315,6 +320,10 @@ export default function App() {
       }
 
       if (st.phase !== 'over') setHideResults(false);
+    };
+    s.on('state', receiveState);
+    s.on('statePatch', patch => {
+      if (roomStateRef.current) receiveState(applyRoomPatch(roomStateRef.current, patch));
     });
 
     // Peeks (initial 2 bottom cards or 7/8/9/10/Q/K powers)
@@ -346,6 +355,7 @@ export default function App() {
     });
 
     setSocket(s);
+    if (inviteCode() || sessionStorage.getItem('cabo_sess') || localStorage.getItem('cabo_sess')) s.connect();
 
     return () => {
       s.io.off('reconnect_failed', onReconnectFailed);
@@ -405,26 +415,39 @@ export default function App() {
 
   const enterRoom = (action, data) => {
     if (joinPending || entryCheck || preview?.full) return;
-    if (!socket?.connected) return showToast('Waiting for the server to reconnect.');
+    if (!socket) return;
     const name = playerName.trim();
     if (!name) return showToast('Please enter your name first');
     if (action === 'join' && !/^[A-HJ-NP-Z]{6}$/.test(data.code)) return showToast('Please enter a valid 6-letter room code');
-    const submit = turnstileToken => {
+    const passKey = 'hushflip_entry_pass';
+    const challenge = () => setEntryCheck({ action, submit: token => submit({ turnstileToken: token }), cancel: message => {
       setEntryCheck(null);
-      if (!socket.connected) return showToast('Please reconnect and try again.');
+      if (message) showToast(message);
+    } });
+    const submit = credentials => {
+      setEntryCheck(null);
       setJoinPending(true);
-      socket.timeout(15000).emit(action, { name, ...data, turnstileToken }, (err, res) => {
+      if (!socket.connected) socket.connect();
+      socket.timeout(60000).emit(action, { name, ...data, ...credentials }, (err, res) => {
         setJoinPending(false);
+        if ((err || !res?.ok) && !inviteCode() && !roomStateRef.current) socket.disconnect();
+        if (res?.verificationRequired && credentials.entryPass) {
+          localStorage.removeItem(passKey);
+          return challenge();
+        }
+        if (res?.entryPass) localStorage.setItem(passKey, res.entryPass);
         if (err || !res?.ok) return showToast(res?.error || 'Connection timed out. Please try again.');
         localStorage.setItem('cabo_name', name);
         sessionStorage.setItem('cabo_sess', JSON.stringify({ code: res.code, token: res.token }));
       });
     };
-    if (!import.meta.env.VITE_TURNSTILE_SITE_KEY) return submit();
-    setEntryCheck({ action, submit, cancel: message => {
-      setEntryCheck(null);
-      if (message) showToast(message);
-    } });
+    if (!import.meta.env.VITE_TURNSTILE_SITE_KEY) return submit({});
+    const entryPass = localStorage.getItem(passKey);
+    if (entryPass && entryPass.length <= 128 && Number(entryPass.split('.')[0]) > Date.now()) {
+      return submit({ entryPass });
+    }
+    localStorage.removeItem(passKey);
+    challenge();
   };
   const handleCreateRoom = roundLimit => enterRoom('create', { roundLimit });
   const handleJoinRoom = () => enterRoom('join', { code: roomCodeInput.trim().toUpperCase() });
@@ -447,12 +470,16 @@ export default function App() {
 
   const confirmLeave = () => {
     leaveDialog.current.close();
-    socket.emit('leave');
+    setJoinPending(true);
+    socket.timeout(3000).emit('leave', () => {
+      socket.disconnect();
+      setJoinPending(false);
+      roomStateRef.current = null;
+      setRoomState(null);
+    });
     clearInvite();
     setRoomCodeInput('');
-    roomStateRef.current = null;
     sessionStorage.removeItem('cabo_sess');
-    setRoomState(null);
   };
 
   const leavePrompt = (
